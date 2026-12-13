@@ -2,8 +2,8 @@
     <#
     .SYNOPSIS
         Finds, downloads and installs the KBs that fix the given CVEs for this OS.
-    .PARAMETER CveId
-        One or more CVE IDs. If omitted, you are prompted.
+    .PARAMETER CveId or KbId
+        One or more CVE or KB IDs. If omitted, you are prompted.
     .PARAMETER Path
         Folder for downloaded packages. Default: the Temp folder under the Get-PatchRX folder. The log goes to the Logs folder.
     .PARAMETER DryRun
@@ -18,6 +18,7 @@
     [CmdletBinding()]
     param(
         [string[]]$CveId,
+        [string[]]$KbId,
         [string]$Path = $script:TempDir,
         [switch]$DryRun,
         [switch]$Execute
@@ -39,20 +40,32 @@
         $os = Get-OsProfile
         Write-Log "$env:COMPUTERNAME | $($os.Caption) build $($os.Build) | user $env:USERNAME"
 
-        if (-not $CveId) {
-            $typed = (Read-Host 'CVE IDs, comma-separated').Trim()
-            $CveId = @($typed -split '[,;\s]+' | Where-Object { $_ })
+        if (-not $CveId -and -not $KbId) {
+            $mode = (Read-Host 'Patch by (C)VE or (K)B? (Enter = C)').Trim().ToUpper()
+            if ($mode -like 'K*') {
+                $KbId = @((Read-Host 'KB numbers, comma-separated').Trim() -split '[,;\s]+' | Where-Object { $_ })
+            } else {
+                $CveId = @((Read-Host 'CVE IDs, comma-separated').Trim() -split '[,;\s]+' | Where-Object { $_ })
+            }
         }
-        $CveId = @($CveId | ForEach-Object { $_.ToUpper() } | Select-Object -Unique)
-        if (-not $CveId) { throw 'No CVEs entered.' }
+        $CveId = @($CveId | Where-Object { $_ } | ForEach-Object { $_.ToUpper() } | Select-Object -Unique)
+        $KbId  = @($KbId | ForEach-Object { $_ -split '[,;\s]+' } | Where-Object { $_ } |
+                   ForEach-Object { 'KB' + ($_ -replace '\D', '') } | Select-Object -Unique)
+        if (-not $CveId -and -not $KbId) { throw 'No CVEs or KBs entered.' }
         foreach ($cve in $CveId) { if ($cve -notmatch '^CVE-\d{4}-\d{4,}$') { throw "Invalid CVE ID: $cve" } }
+        foreach ($k in $KbId)    { if ($k -notmatch '^KB\d{6,8}$') { throw "Invalid KB: $k" } }
 
         $isDryRun = $true
         if ($Execute) { $isDryRun = $false }
         elseif (-not $DryRun) { $isDryRun = Read-YesNo 'Dry run (no downloads or changes)?' $true }
-        Write-Log "CVEs: $($CveId -join ', ') | Mode: $(if ($isDryRun) {'DRY RUN'} else {'REAL RUN'})"
+        Write-Log "CVEs: $($CveId -join ', ') | KBs: $($KbId -join ', ') | Mode: $(if ($isDryRun) {'DRY RUN'} else {'REAL RUN'})"
 
-        $kbTable = Get-MsrcKbTable -CveId $CveId -ProductRegex $os.ProductRegex
+        if ($KbId) {
+            $kbTable = @{}
+            foreach ($k in $KbId) { $kbTable[$k] = @{ Cves = @('(by KB)'); Products = @(); Fixed = @(); Supersedes = @() } }
+        } else {
+            $kbTable = Get-MsrcKbTable -CveId $CveId -ProductRegex $os.ProductRegex
+        }
         if (-not $kbTable.Count) { Write-Log 'No KBs found.'; return }
 
         # Supersedence from MSRC data: KBs replaced by another KB in this list, and the newest OS fixed build
