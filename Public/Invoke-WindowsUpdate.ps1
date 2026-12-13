@@ -68,6 +68,14 @@
             } else {
                 Write-Log 'No gotchas detected.'
             }
+                        if ($gotcha.Any -and [Environment]::UserInteractive) {
+                $proceed = Read-Host "Issues were detected. Proceed with Windows Update? (Y/N)"
+                if ($proceed -notmatch '^(y|yes)$') {
+                    Write-Log "User chose not to proceed. Exiting without changes."
+                    return
+                }
+                Write-Log "User chose to proceed."
+            }
 
             if (Get-ScheduledTask -TaskName $script:TaskName -ErrorAction SilentlyContinue) {
                 Write-Log "Existing task '$($script:TaskName)' found. Removing..."
