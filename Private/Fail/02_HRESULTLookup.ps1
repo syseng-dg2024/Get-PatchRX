@@ -68,7 +68,7 @@ $script:HRESULTLookup = @{
     "0x80072f8f" = @{ Name = "WININET_E_DECODING_FAILED";                   Action = "TLS/SSL decoding failure. Check for SSL inspection by proxy/firewall. Verify TLS 1.2 is enabled and that Windows Update root certs are trusted." }
     "0x8024402f" = @{ Name = "WU_E_PT_ECP_SUCCEEDED_WITH_ERRORS";           Action = "Extended cab processing succeeded with errors. Check Windows Time or reset Windows Update components: stop wuauserv/bits/cryptsvc, clear SoftwareDistribution and Catroot2, restart services." }
     "0x80240440" = @{ Name = "WU_E_PT_ECP_FAILURE_TO_EXTRACT_DIGEST";       Action = "DISM /Online /Cleanup-Image /RestoreHealth and sfc /scannow then reboot and try again" }
-    "0x800f0983" = @{ Name = "PSFX_E_MATCHING_COMPONENT_DIRECTORY_MISSING"; Action = "DISM /Online /Cleanup-Image /StartComponentCleanup then /RestoreHealth then sfc /scannow and reboot and try again. Still an issue, try deleting C:\Windows\WinSxS\Temp\InFlight" }
+    "0x800f0983" = @{ Name = "PSFX_E_MATCHING_COMPONENT_DIRECTORY_MISSING"; Action = "DISM /Online /Cleanup-Image /StartComponentCleanup then /RestoreHealth then sfc /scannow and reboot and try again. Investigate language packs and remove hidden, ghost network adapters." }
     "0x800719e4" = @{ Name = "ERROR_LOG_FULL";                              Action = "C:\ or update log full, run 'fsutil resource setautoreset true C:\' and restart" }
     "0x800f0805" = @{ Name = "CBS_E_INVALID_PACKAGE";                       Action = "Download error. Try running the Windows Update health check: https://support.microsoft.com/en-us/topic/kb4023057-update-for-windows-update-service-components-fccad0ca-dc10-2e46-9ed1-7e392450fb3a" }
 }
