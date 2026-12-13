@@ -5,6 +5,8 @@
 
 $script:HRESULTLookup = @{
     "0x80073701" = @{ Name = "ERROR_SXS_ASSEMBLY_MISSING";                  Action = "Apply Everyone Read/Write permissions to HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages and restart. Alternatively run: DISM /Online /Cleanup-Image /RestoreHealth, then SFC /scannow. If DISM fails, mount the OS ISO and use /Source. May require in-place repair install." }
+    "0x800f080c" = @{ Name = "Do not recognize feature or package";         Action = "Remove unused optional features, check for .NET framework errors." }
+    "0x80070032" = @{ Name = "ERROR_NOT_SUPPORTED";                         Action = "Clean boot, investigate for .dll near the error in the CBS.log." }
     "0xd015000c" = @{ Name = "STATUS_SXS_ASSEMBLY_MISSING";                 Action = "Side-by-side assembly missing. Typically paired with 0x80073701 - run DISM /RestoreHealth and SFC /scannow." }
     "0x800736b3" = @{ Name = "ERROR_SXS_ASSEMBLY_NOT_FOUND";                Action = "Assembly not found in WinSxS. Run DISM /RestoreHealth. If persistent, check CBS log for the specific assembly name and verify WinSxS integrity." }
     "0x800736cc" = @{ Name = "ERROR_SXS_FILE_HASH_MISMATCH";                Action = "File hash mismatch in WinSxS. Run SFC /scannow and DISM /RestoreHealth. Indicates possible corruption or tampered system files." }
