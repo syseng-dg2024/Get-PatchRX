@@ -1,0 +1,50 @@
+﻿function Get-PatchRX {
+<#
+.SYNOPSIS
+    Menu front end for PatchRX: Windows Update, failure report and manual CVE patching.
+
+.EXAMPLE
+    Get-PatchRX
+#>
+    [CmdletBinding()]
+    param()
+
+    if (-not (Test-IsAdmin)) { Write-Warning 'Run as Administrator.'; return }
+
+    $quit = $false
+    while (-not $quit) {
+        Clear-Host
+        Write-Host '=============================================='
+        Write-Host '  Get-PatchRX'
+        Write-Host "  $env:COMPUTERNAME | $((Get-CimInstance Win32_OperatingSystem).Caption)"
+        Write-Host "  Folder: $script:AppRoot"
+        Write-Host '=============================================='
+        Write-Host '  1. Run Windows Update'
+        Write-Host '  2. Windows Failure Report'
+        Write-Host '  3. Patch Windows Manually (by CVE)'
+        Write-Host '  Q. Quit'
+        Write-Host ''
+
+        $choice = (Read-Host 'Select an option').Trim().ToUpper()
+        Write-Host ''
+        try {
+            switch ($choice) {
+                '1' { Get-WindowsUpdate }
+                '2' {
+                    $answer = (Read-Host 'Days back to scan (Enter = 14)').Trim()
+                    $days = 14
+                    if ($answer -match '^\d+$' -and [int]$answer -gt 0) { $days = [int]$answer }
+                    Get-WindowsUpdateFail -DaysBack $days
+                    $report = Join-Path $script:ReportDir ("Get-WindowsUpdateFail_Report_{0}.html" -f (Get-Date -Format 'MM-dd-yyyy'))
+                    if ((Test-Path $report) -and (Read-YesNo 'Open the report now?' $true)) { Invoke-Item $report }
+                }
+                '3' { Get-Patch }
+                'Q' { $quit = $true }
+                default { Write-Warning 'Invalid selection.' }
+            }
+        } catch {
+            Write-Warning "Error: $($_.Exception.Message)"
+        }
+        if (-not $quit) { Read-Host 'Press Enter to return to the menu' | Out-Null }
+    }
+}
