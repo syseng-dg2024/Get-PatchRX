@@ -29,16 +29,16 @@
         Write-Host ''
         try {
             switch ($choice) {
-                '1' { Get-WindowsUpdate }
+                '1' { Invoke-WindowsUpdate }
                 '2' {
                     $answer = (Read-Host 'Days back to scan (Enter = 14)').Trim()
                     $days = 14
                     if ($answer -match '^\d+$' -and [int]$answer -gt 0) { $days = [int]$answer }
-                    Get-WindowsUpdateFail -DaysBack $days
-                    $report = Join-Path $script:ReportDir ("Get-WindowsUpdateFail_Report_{0}.html" -f (Get-Date -Format 'MM-dd-yyyy'))
+                    Invoke-FailureReport -DaysBack $days
+                    $report = Join-Path $script:ReportDir ("Invoke-FailureReport_Report_{0}.html" -f (Get-Date -Format 'MM-dd-yyyy'))
                     if ((Test-Path $report) -and (Read-YesNo 'Open the report now?' $true)) { Invoke-Item $report }
                 }
-                '3' { Get-Patch }
+                '3' { Invoke-ManualPatch }
                 'Q' { $quit = $true }
                 default { Write-Warning 'Invalid selection.' }
             }

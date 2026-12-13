@@ -1,9 +1,9 @@
 ﻿# ==============================================================================
-# Public\Get-WindowsUpdateFail.ps1
+# Public\Invoke-FailureReport.ps1
 # Exported entry point - background launcher and main orchestration
 # ==============================================================================
 
-function Get-WindowsUpdateFail {
+function Invoke-FailureReport {
 <#
 .SYNOPSIS
     Scans Windows Update logs and generates a grouped HTML forensics report.
@@ -27,13 +27,13 @@ function Get-WindowsUpdateFail {
     Log lines before/after each error captured as context. Default: 5.
 
 .EXAMPLE
-    Get-WindowsUpdateFail
+    Invoke-FailureReport
 
 .EXAMPLE
-    Get-WindowsUpdateFail -DaysBack 30 -OutputFolder D:\Logs
+    Invoke-FailureReport -DaysBack 30 -OutputFolder D:\Logs
 
 .EXAMPLE
-    Get-WindowsUpdateFail -DaysBack 14 -Background
+    Invoke-FailureReport -DaysBack 14 -Background
 #>
     [CmdletBinding()]
     param(
@@ -48,13 +48,13 @@ function Get-WindowsUpdateFail {
     if ([string]::IsNullOrEmpty($ReportFolder)) { $ReportFolder = $script:ReportDir }
 
     $Today   = Get-Date -Format "MM-dd-yyyy"
-    $LogFile = Join-Path $LogFolder "Get-WindowsUpdateFail_Log_$Today.log"
+    $LogFile = Join-Path $LogFolder "Invoke-FailureReport_Log_$Today.log"
 
     $script:WUFContextLines = $ContextLines
     if (-not (Test-Path $LogFolder))    { New-Item -Path $LogFolder    -ItemType Directory | Out-Null }
     if (-not (Test-Path $ReportFolder)) { New-Item -Path $ReportFolder -ItemType Directory | Out-Null }
     $script:WUFLogFile = $LogFile
-    $Report            = Join-Path $ReportFolder "Get-WindowsUpdateFail_Report_$Today.html"
+    $Report            = Join-Path $ReportFolder "Invoke-FailureReport_Report_$Today.html"
 
     $IsAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     if (-not $IsAdmin) {

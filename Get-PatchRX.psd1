@@ -5,7 +5,7 @@
     Author            = 'Systems Engineering'
     Description       = 'PatchRX: menu-driven Windows Update repair, update failure report and manual CVE patching.'
     PowerShellVersion = '5.1'
-    FunctionsToExport = @('Get-PatchRX', 'Get-WindowsUpdate', 'Get-WindowsUpdateFail', 'Get-Patch')
+    FunctionsToExport = @('Get-PatchRX', 'Invoke-WindowsUpdate', 'Invoke-FailureReport', 'Invoke-ManualPatch')
     CmdletsToExport   = @()
     VariablesToExport = @()
     AliasesToExport   = @()

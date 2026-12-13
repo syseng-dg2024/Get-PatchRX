@@ -1,4 +1,4 @@
-﻿function Get-Patch {
+﻿function Invoke-ManualPatch {
     <#
     .SYNOPSIS
         Finds, downloads and installs the KBs that fix the given CVEs for this OS.
@@ -11,9 +11,9 @@
     .PARAMETER Execute
         Download and install. Overrides -DryRun.
     .EXAMPLE
-        Get-Patch -CveId CVE-2026-142748,CVE-2026-145705 -DryRun
+        Invoke-ManualPatch -CveId CVE-2026-142748,CVE-2026-145705 -DryRun
     .EXAMPLE
-        Get-Patch -CveId CVE-2026-142748 -Execute
+        Invoke-ManualPatch -CveId CVE-2026-142748 -Execute
     #>
     [CmdletBinding()]
     param(
@@ -30,8 +30,8 @@
 
     $workFolder = $Path
     New-Item -ItemType Directory $workFolder -Force | Out-Null
-    $script:LogFile = Join-Path $script:LogDir 'Get-Patch.log'
-    Write-Log ('=' * 20 + ' Get-Patch run started ' + '=' * 20)
+    $script:LogFile = Join-Path $script:LogDir 'Invoke-ManualPatch.log'
+    Write-Log ('=' * 20 + ' Invoke-ManualPatch run started ' + '=' * 20)
 
     $changedPolicies = @(); $changedServices = @(); $rebootNeeded = $false; $rebootPending = $false; $position = 0
     $results = [ordered]@{}
@@ -118,7 +118,7 @@
         foreach ($kb in $toInstall) {
             $position++
             $ProgressPreference = 'Continue'
-            Write-Progress -Id 1 -Activity 'Get-Patch' -Status "Update $position of $($toInstall.Count): $kb" -PercentComplete (($position - 1) / $toInstall.Count * 100)
+            Write-Progress -Id 1 -Activity 'Invoke-ManualPatch' -Status "Update $position of $($toInstall.Count): $kb" -PercentComplete (($position - 1) / $toInstall.Count * 100)
             $ProgressPreference = 'SilentlyContinue'
             Write-Log "Searching the Microsoft Update Catalog for $kb..."
             $file = Save-CatalogUpdate -Kb $kb -OsTag $os.CatalogTag -Folder $workFolder
@@ -144,7 +144,7 @@
         Write-Log "At: $($_.InvocationInfo.PositionMessage)"
         throw
     } finally {
-        Write-Progress -Id 1 -Activity 'Get-Patch' -Completed
+        Write-Progress -Id 1 -Activity 'Invoke-ManualPatch' -Completed
         foreach ($policy in $changedPolicies) { Set-ItemProperty $policy.Key -Name $policy.Value -Value $policy.OriginalValue; Write-Log "Restored $($policy.Value) = $($policy.OriginalValue)" }
         foreach ($service in $changedServices) { Set-Service $service.Name -StartupType $service.OriginalStartType; Write-Log "Restored service $($service.Name) start type $($service.OriginalStartType)" }
         foreach ($kb in $results.Keys) { Write-Log "SUMMARY $kb : $($results[$kb])" }

@@ -1,4 +1,4 @@
-﻿function Get-WindowsUpdate {
+﻿function Invoke-WindowsUpdate {
 <#
 .SYNOPSIS
     Resets Windows Update components and installs updates through a background scheduled task.
@@ -22,8 +22,8 @@
 
     if (-not (Test-IsAdmin)) { Write-Warning 'Run as Administrator.'; return }
 
-    $LogPath   = Join-Path $script:LogDir   'Get-WindowsUpdate.log'
-    $StatePath = Join-Path $script:StateDir 'Get-WindowsUpdate.gotcha-state.json'
+    $LogPath   = Join-Path $script:LogDir   'Invoke-WindowsUpdate.log'
+    $StatePath = Join-Path $script:StateDir 'Invoke-WindowsUpdate.gotcha-state.json'
 
     # -----------------------------------------------------------
     # MODE 1: check, prompt, register and launch the scheduled task
@@ -75,7 +75,7 @@
             }
 
             $psd1    = $script:ModulePsd1.Replace("'", "''")
-            $command = "Import-Module -Force '$psd1'; Get-WindowsUpdate -RunTask"
+            $command = "Import-Module -Force '$psd1'; Invoke-WindowsUpdate -RunTask"
             if ($apply) { $command += ' -ApplyFix' }
             $TaskArgs = "-NonInteractive -NoProfile -ExecutionPolicy Bypass -Command `"$command`""
 
