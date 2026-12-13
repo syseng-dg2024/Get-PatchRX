@@ -1,7 +1,7 @@
 ﻿function Get-PatchRX {
 <#
 .SYNOPSIS
-    Menu front end for PatchRX: Windows Update, failure report and manual CVE patching.
+    Menu front end for PatchRX: Windows Update, failure report, manual CVE patching, recent updates and CBS log monitor.
 
 .EXAMPLE
     Get-PatchRX
@@ -22,6 +22,8 @@
         Write-Host '  1. Run Windows Update'
         Write-Host '  2. Windows Failure Report'
         Write-Host '  3. Patch Windows Manually (by CVE)'
+        Write-Host '  4. Recently Installed Updates'
+        Write-Host '  5. Monitor CBS Log (live)'
         Write-Host '  Q. Quit'
         Write-Host ''
 
@@ -39,6 +41,8 @@
                     if ((Test-Path $report) -and (Read-YesNo 'Open the report now?' $true)) { Invoke-Item $report }
                 }
                 '3' { Invoke-ManualPatch }
+                '4' { Get-RecentUpdate }
+                '5' { Watch-CbsLog }
                 'Q' { $quit = $true }
                 default { Write-Warning 'Invalid selection.' }
             }
