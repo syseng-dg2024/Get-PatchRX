@@ -4,9 +4,10 @@ function Get-KbSupersededBy {
     param([Parameter(Mandatory)][string]$Kb, [int]$Months = 4, [string]$ProductRegex = '.')
     $num = $Kb -replace '\D', ''
     $results = @()
+    $script:MsrcFailedMonths = 0
     for ($i = 0; $i -lt $Months; $i++) {
         $id = (Get-Date).AddMonths(-$i).ToString('yyyy-MMM', [Globalization.CultureInfo]::InvariantCulture)
-        try { $msrc = Get-MsrcDocument -Id $id } catch { Write-Log "MSRC $id not available: $($_.Exception.Message)"; continue }
+        try { $msrc = Get-MsrcDocument -Id $id } catch { $script:MsrcFailedMonths++; Write-Log "MSRC $id not available: $($_.Exception.Message)"; continue }
         $doc = $msrc.Document; $names = $msrc.Names
         foreach ($rem in $doc.Vulnerability.Remediations) {
             if ($rem.Type -ne 2) { continue }

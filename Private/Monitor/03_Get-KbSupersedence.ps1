@@ -13,6 +13,8 @@ function Get-KbSupersedence {
         if ($newer) {
             Write-Host "$k is SUPERSEDED by:" -ForegroundColor Yellow
             $newer | Format-Table SupersededBy, Month, FixedBuild -AutoSize | Out-Host
+        } elseif ($script:MsrcFailedMonths -ge $months) {
+            Write-Host "$k : MSRC lookup FAILED for all $months month(s). Result unknown." -ForegroundColor Red
         } else {
             Write-Host "$k : no superseding KB found in the last $months MSRC month(s)." -ForegroundColor Green
         }
