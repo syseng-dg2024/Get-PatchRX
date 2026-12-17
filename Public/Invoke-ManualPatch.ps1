@@ -2,10 +2,10 @@
     <#
     .SYNOPSIS
         Finds, downloads and installs the KBs that fix the given CVEs for this OS.
-    .PARAMETER CveId or KbId
-        One or more CVE or KB IDs. If omitted, you are prompted.
-    .PARAMETER Path
-        Folder for downloaded packages. Default: the Temp folder under the Get-PatchRX folder. The log goes to the Logs folder.
+    .PARAMETER CveId
+        One or more CVE IDs. If neither -CveId nor -KbId is given, you are prompted.
+    .PARAMETER KbId
+        One or more KB numbers, with or without the KB prefix.
     .PARAMETER DryRun
         Look up and report only. No downloads or changes. If neither -DryRun nor -Execute is given, you are asked.
     .PARAMETER Execute
@@ -93,6 +93,20 @@
             if ($isSuperseded) {
                 Write-Log "  $kb is superseded by a newer KB in this list. Skipped."
                 $results[$kb] = 'superseded (MSRC)'; continue
+            }
+            # KB mode: ask MSRC which KB replaces this one (example: KB5134786 is superseded by KB5143581)
+            if ($KbId) {
+                $newer = @(Get-KbSupersededBy -Kb $kb -ProductRegex $os.ProductRegex)
+                if ($newer) {
+                    $newerList = $newer.SupersededBy -join ', '
+                    Write-Log "  $kb is superseded by $newerList ($($newer[0].Month))."
+                    if ($isDryRun) { $results[$kb] = "superseded by $newerList (dry run)"; continue }
+                    if (-not (Read-YesNo "  $kb is superseded by $newerList. Install anyway?" $false)) {
+                        $results[$kb] = "superseded by $newerList"; continue
+                    }
+                } else {
+                    Write-Log "  $kb : no superseding KB found in the last 4 MSRC months."
+                }
             }
             if ($dotNetVersion -and ($entry.Products -match '\.NET Framework') -and ($entry.Products -match '4\.8')) {
                 $installedIs481 = $dotNetVersion.Build -ge 9000
