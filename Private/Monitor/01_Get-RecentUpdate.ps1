@@ -6,7 +6,7 @@
     Number of updates to show. Default 25.
 #>
     [CmdletBinding()]
-    param([int]$Count = 25)
+    param([int]$Count = 10)
 
     Get-HotFix |
         Sort-Object -Property InstalledOn -Descending |
