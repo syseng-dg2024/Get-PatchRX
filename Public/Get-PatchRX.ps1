@@ -21,7 +21,7 @@
         Write-Host '=============================================='
         Write-Host '  1. Run Windows Update'
         Write-Host '  2. Windows Failure Report'
-        Write-Host '  3. Patch Windows Manually (by CVE)'
+        Write-Host '  3. Patch Windows Manually (by CVE or KB)'
         Write-Host '  4. Recently Installed Updates'
         Write-Host '  5. Monitor CBS Log (live)'
         Write-Host '  Q. Quit'
