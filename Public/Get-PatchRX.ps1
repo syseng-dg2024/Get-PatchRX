@@ -24,6 +24,7 @@
         Write-Host '  3. Patch Windows Manually (by CVE or KB)'
         Write-Host '  4. Recently Installed Updates'
         Write-Host '  5. Monitor CBS Log (live)'
+        Write-Host '  6. Check KB Supersedence'
         Write-Host '  Q. Quit'
         Write-Host ''
 
@@ -43,6 +44,7 @@
                 '3' { Invoke-ManualPatch }
                 '4' { Get-RecentUpdate }
                 '5' { Watch-CbsLog }
+                '6' { Get-KbSupersedence }
                 'Q' { $quit = $true }
                 default { Write-Warning 'Invalid selection.' }
             }

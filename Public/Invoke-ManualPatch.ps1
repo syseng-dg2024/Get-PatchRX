@@ -43,17 +43,15 @@
         if (-not $CveId -and -not $KbId) {
             $mode = (Read-Host 'Patch by (C)VE or (K)B? (Enter = C)').Trim().ToUpper()
             if ($mode -like 'K*') {
-                $KbId = @((Read-Host 'KB numbers, comma-separated').Trim() -split '[,;\s]+' | Where-Object { $_ })
+                $KbId = Read-Host 'KB numbers, comma-separated'
             } else {
                 $CveId = @((Read-Host 'CVE IDs, comma-separated').Trim() -split '[,;\s]+' | Where-Object { $_ })
             }
         }
         $CveId = @($CveId | Where-Object { $_ } | ForEach-Object { $_.ToUpper() } | Select-Object -Unique)
-        $KbId  = @($KbId | ForEach-Object { $_ -split '[,;\s]+' } | Where-Object { $_ } |
-                   ForEach-Object { 'KB' + ($_ -replace '\D', '') } | Select-Object -Unique)
+        $KbId  = @(ConvertTo-KbList $KbId)
         if (-not $CveId -and -not $KbId) { throw 'No CVEs or KBs entered.' }
         foreach ($cve in $CveId) { if ($cve -notmatch '^CVE-\d{4}-\d{4,}$') { throw "Invalid CVE ID: $cve" } }
-        foreach ($k in $KbId)    { if ($k -notmatch '^KB\d{6,8}$') { throw "Invalid KB: $k" } }
 
         $isDryRun = $true
         if ($Execute) { $isDryRun = $false }
