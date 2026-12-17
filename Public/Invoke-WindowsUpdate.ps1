@@ -125,7 +125,10 @@
             $fixState = Set-UpdateGotchaFix -Gotcha $gotcha
             $fixState | ConvertTo-Json -Depth 5 | Set-Content -Path $StatePath -Encoding UTF8
         }
-
+        if ($gotcha.RebootPending) {
+            Write-Log 'Reboot already pending. Skipping the component reset to avoid disturbing staged updates. Reboot and run again.'
+            return
+        }
         Clear-UpdateComponents
         Install-OSUpdate
     }
