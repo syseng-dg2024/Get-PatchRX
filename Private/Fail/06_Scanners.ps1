@@ -1,6 +1,6 @@
 ﻿# ==============================================================================
 # Private\006-Scanners.ps1
-# Log file scanning functions - CBS, Setup, SetupDiag, Event Log, CAB extraction
+# Log file scanning functions - CBS, Setup, SetupDiag, Event Log, Update History
 # ==============================================================================
 
 function Scan-WUFLogFile {
@@ -138,8 +138,7 @@ function Scan-WUFEventLog {
                 }
             }
         }
-
-        } catch {
+    } catch {
         Write-WUFLog "WARNING: Could not read Windows Update Event Log - $_"
     }
     try {
@@ -162,6 +161,34 @@ function Scan-WUFEventLog {
         }
     } catch {
         Write-WUFLog "WARNING: Could not read Setup/System log - $_"
+    }
+    return $Results
+}
+
+function Scan-WUFHistory {
+    # Update history from the Windows Update Agent. Catches installs that rolled back after the reboot.
+    param([datetime]$StartDate, [string]$Section)
+    Write-WUFLog "Scanning: Windows Update history (QueryHistory)"
+    $Results = @()
+    try {
+        $Searcher = (New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher()
+        $Count    = $Searcher.GetTotalHistoryCount()
+        if (-not $Count) { return @() }
+        foreach ($h in $Searcher.QueryHistory(0, [Math]::Min($Count, 200))) {
+            if ($h.Date.ToLocalTime() -lt $StartDate) { continue }
+            if ($h.ResultCode -notin 4, 5) { continue }    # 4 = failed, 5 = aborted
+            $Code = '0x{0:x8}' -f ([int]$h.HResult)
+            $Results += [PSCustomObject]@{
+                Time     = $h.Date.ToLocalTime()
+                Section  = $Section
+                LogFile  = 'Update history'
+                KB       = Extract-KB $h.Title
+                HRESULTs = $Code
+                Context  = "Title: $($h.Title)`nResult: $(if ($h.ResultCode -eq 4) {'Failed'} else {'Aborted'})`nHRESULT: $Code`nMessage: $($h.Description)"
+            }
+        }
+    } catch {
+        Write-WUFLog "NOTE: Update history not available (blocked or error): $($_.Exception.Message)"
     }
     return $Results
 }
