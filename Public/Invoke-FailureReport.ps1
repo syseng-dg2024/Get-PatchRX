@@ -126,6 +126,6 @@ function Invoke-FailureReport {
         return
     }
 
-    Build-WUFHtmlReport -AllFailures $AllFailures -ReportPath $Report -DaysBack $DaysBack -Today $Today
+    Build-WUFHtmlReport -AllFailures $AllFailures -ReportPath $Report -DaysBack $DaysBack -Today $Today -Health @(Get-WUFHealth $CutoffDate)
     Write-WUFLog "Report saved to: $Report"
 }

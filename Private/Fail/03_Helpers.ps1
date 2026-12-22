@@ -43,3 +43,29 @@ function Extract-KB {
     if ($found.Count -gt 0) { return ($found | ForEach-Object { $_.Value } | Select-Object -Unique) -join ", " }
     return "N/A"
 }
+
+function Get-WUFHealth {
+    param([datetime]$Since)
+    $h = @()
+    $c = Get-PSDrive C -ErrorAction SilentlyContinue
+    if ($c -and $c.Free / 1GB -lt 10) { $h += 'C: free space is low: {0:N1} GB' -f ($c.Free / 1GB) }
+    try {
+        Get-Partition | Where-Object { $_.IsSystem -or $_.Type -eq 'System' } | ForEach-Object {
+            $v = $_ | Get-Volume -ErrorAction SilentlyContinue
+            if ($v -and $v.SizeRemaining / 1MB -lt 15) { $h += 'System Reserved/EFI partition is nearly full: {0:N0} MB free' -f ($v.SizeRemaining / 1MB) }
+        }
+    } catch {}
+    if ((Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') -or
+        (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired')) { $h += 'A reboot is pending' }
+    if (Test-Path 'C:\Windows\WinSxS\pending.xml') { $h += 'pending.xml exists (an update is stuck mid-install)' }
+    Get-Service TrustedInstaller, wuauserv, bits, cryptsvc -ErrorAction SilentlyContinue | Where-Object StartType -eq 'Disabled' |
+        ForEach-Object { $h += "Service disabled: $($_.Name)" }
+    $n = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 41, 6008; StartTime = $Since } -ErrorAction SilentlyContinue).Count
+    if ($n) { $h += "$n unexpected shutdown(s) in this period" }
+    $rb = Select-String -Path 'C:\Windows\Logs\CBS\CBS.log' -Pattern 'Rolling back|Reboot failed' -ErrorAction SilentlyContinue | Select-Object -Last 1
+    if ($rb) {
+        $t = Parse-Timestamp $rb.Line
+        if ($t -and $t -ge $Since) { $h += "Rollback logged in CBS.log at $($t.ToString('MM/dd HH:mm:ss'))" }
+    }
+    return $h
+}

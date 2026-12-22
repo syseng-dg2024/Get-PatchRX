@@ -33,7 +33,8 @@ function Build-WUFHtmlReport {
         [array]$AllFailures,
         [string]$ReportPath,
         [int]$DaysBack,
-        [string]$Today
+        [string]$Today,
+        [string]$Health
     )
 
     $AllFailures = @($AllFailures | Group-Object { "$($_.HRESULTs)|$($_.Section)" } | ForEach-Object {
@@ -48,6 +49,7 @@ function Build-WUFHtmlReport {
         $RootHtml = "<div class='rootcause'><div class='rc-title'>Most Likely Root Cause</div><div class='rc-code'>$($rc.Display)</div><div class='rc-time'>Last seen: $($RootCause.Time.ToString('MM/dd/yyyy HH:mm:ss'))</div><div class='rc-action'>$($rc.Actions)</div></div>"
     }
 
+    $HealthHtml    = if ($Health) { "<div class='health'><b>System checks (problems only)</b><ul>" + (($Health | ForEach-Object { "<li>$([System.Web.HttpUtility]::HtmlEncode($_))</li>" }) -join '') + "</ul></div>" }
     $CBSCount      = ($AllFailures | Where-Object { $_.Section -eq "CBS / Panther" }).Count
     $UpgradeCount  = ($AllFailures | Where-Object { $_.Section -like "Upgrade*" }).Count
     $DiagCount     = ($AllFailures | Where-Object { $_.Section -eq "SetupDiag" }).Count
@@ -104,6 +106,7 @@ function Build-WUFHtmlReport {
   .rc-code   { font-size:13px; margin-bottom:4px; }
   .rc-time   { font-size:11px; color:#aaa; margin-bottom:8px; }
   .rc-action { font-size:12px; color:#f0d4a8; border-top:1px solid #555; padding-top:8px; }
+  .health { background:#fff3cd; border:2px solid #d68910; border-radius:6px; padding:8px 18px; margin-bottom:18px; } .health ul { margin:4px 0 0 0; }
 </style>
 </head>
 <body>
@@ -115,6 +118,7 @@ function Build-WUFHtmlReport {
 </div>
 <p class='summary'>Report generated: $(Get-Date -Format "MM/dd/yyyy HH:mm:ss")</p>
 $RootHtml
+$HealthHtml
 <div class='summary-boxes'>
   <div class='sbox sbox-total'><div class='num'>$($AllFailures.Count)</div><div class='lbl'>Total Failures</div></div>
   <div class='sbox sbox-cbs'><div class='num'>$CBSCount</div><div class='lbl'>CBS / Panther</div></div>
