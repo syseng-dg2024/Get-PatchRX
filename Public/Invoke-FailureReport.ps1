@@ -105,6 +105,7 @@ function Invoke-FailureReport {
     Write-WUFLog "Scanning DISM / poqexec / setupapi logs..."
     $AllFailures += Scan-WUFLogFile -Path "C:\Windows\Logs\DISM\dism.log"    -StartDate $CutoffDate -Section "CBS / Panther"
     $AllFailures += Scan-WUFLogFile -Path "C:\Windows\WinSxS\poqexec.log"    -StartDate $CutoffDate -Section "CBS / Panther"
+    $AllFailures += Scan-WUFLogFile -Path "C:\Windows\SoftwareDistribution\ReportingEvents.log" -StartDate $CutoffDate -Section "CBS / Panther"
     $AllFailures += Scan-WUFSetupLog -Path "C:\Windows\inf\setupapi.dev.log" -StartDate $CutoffDate -Section "CBS / Panther"
     foreach ($p in "C:\Windows\WinSxS\pending.xml","C:\Windows\WinSxS\pending.xml.bad") {
         if (Test-Path $p) { Write-WUFLog "NOTE: $p exists (last write $((Get-Item $p).LastWriteTime))" }

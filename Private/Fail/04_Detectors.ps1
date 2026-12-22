@@ -16,5 +16,7 @@ function Is-SetupError {
     if ($fn -eq "setuperr.log")      { return $true }
     if ($fn -eq "setupapi.dev.log")  { return ($Line -match "^!!!") }
     if ($Line -match "^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2},\s+(Error|Fatal Error)\s") { return $true }
+    if ($Line -match 'Rolling back|Reboot failed') { return $true }
+    if ($Line -match "`tFailure`t") { return $true }
     return $false
 }

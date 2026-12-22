@@ -24,24 +24,19 @@ function Resolve-HRESULT {
 }
 
 function Get-WUFRootCause {
+    # Ranks codes by how often they appear. Servicing codes (0x800f..., 0x80073...) outrank update-check symptoms.
     param([array]$Failures)
-    if ($script:WUFSeed) {
-        $m = $Failures | Where-Object { $_.Time -and $_.HRESULTs -match [regex]::Escape($script:WUFSeed) } |
-             Sort-Object Time -Descending | Select-Object -First 1
-        if ($m) { return [PSCustomObject]@{ Code = $script:WUFSeed; Time = $m.Time } }
-    }
-    $Dated = @($Failures | Where-Object { $_.Time -and $_.HRESULTs } | Sort-Object Time -Descending)
-    foreach ($f in $Dated) {
+    $Codes = @{}
+    foreach ($f in $Failures) {
+        if (-not $f.HRESULTs) { continue }
         foreach ($c in ($f.HRESULTs -split ',\s*')) {
             $k = $c.Trim().ToLower()
-            if ($script:HRESULTLookup.ContainsKey($k)) {
-                return [PSCustomObject]@{ Code = $k; Time = $f.Time }
-            }
+            if (-not $k) { continue }
+            if (-not $Codes[$k]) { $Codes[$k] = [PSCustomObject]@{ Code = $k; Count = 0; Time = $null } }
+            $Codes[$k].Count++
+            if ($f.Time -and (-not $Codes[$k].Time -or $f.Time -gt $Codes[$k].Time)) { $Codes[$k].Time = $f.Time }
         }
     }
-    if ($Dated.Count -gt 0) {
-        $k = ($Dated[0].HRESULTs -split ',\s*')[0].Trim().ToLower()
-        return [PSCustomObject]@{ Code = $k; Time = $Dated[0].Time }
-    }
-    return $null
+    $Score = { $s = $_.Count; if ($_.Code -match '^0x(800f|80073)') { $s += 5 }; if ($script:HRESULTLookup.ContainsKey($_.Code)) { $s++ }; $s }
+    $Codes.Values | Sort-Object @{ Expression = $Score; Descending = $true }, @{ Expression = { $_.Time }; Descending = $true } | Select-Object -First 3
 }

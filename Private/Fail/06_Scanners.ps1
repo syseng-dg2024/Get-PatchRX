@@ -145,7 +145,8 @@ function Scan-WUFEventLog {
     try {
         $Svc = Get-WinEvent -FilterHashtable @{ LogName = 'Setup'; ProviderName = 'Microsoft-Windows-Servicing'; Id = 3; StartTime = $StartDate } -ErrorAction SilentlyContinue
         $Sys = Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-WindowsUpdateClient'; Id = 20; StartTime = $StartDate } -ErrorAction SilentlyContinue
-        foreach ($e in (@($Svc) + @($Sys))) {
+        $App = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'MsiInstaller'; Id = 11708, 11722, 11725; StartTime = $StartDate } -ErrorAction SilentlyContinue
+        foreach ($e in (@($Svc) + @($Sys) + @($App))) {
             if (-not $e) { continue }
             $m = [regex]::Match($e.Message, '0x[0-9A-Fa-f]{8}')
             if ($m.Success) {
