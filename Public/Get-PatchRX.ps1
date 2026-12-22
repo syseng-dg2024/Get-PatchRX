@@ -10,12 +10,12 @@
     param()
 
     if (-not (Test-IsAdmin)) { Write-Warning 'Run as Administrator.'; return }
-
+    $version = (Import-PowerShellDataFile (Join-Path $script:AppRoot 'Get-PatchRX.psd1')).ModuleVersion
     $quit = $false
     while (-not $quit) {
         Clear-Host
         Write-Host '=============================================='
-        Write-Host '  Get-PatchRX'
+        Write-Host "  Get-PatchRX v$version"
         Write-Host "  $env:COMPUTERNAME | $((Get-CimInstance Win32_OperatingSystem).Caption)"
         Write-Host "  Folder: $script:AppRoot"
         Write-Host '=============================================='
