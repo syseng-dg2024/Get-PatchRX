@@ -38,7 +38,7 @@
     $results = [ordered]@{}
     try {
         $os = Get-OsProfile
-        Write-Log "$env:COMPUTERNAME | $($os.Caption) build $($os.Build) | user $env:USERNAME"
+        Write-Log "$env:COMPUTERNAME | $($os.Caption) build $($os.Build) | user $env:USERNAME" -LogOnly
 
         if (-not $CveId -and -not $KbId) {
             $mode = (Read-Host 'Patch by (C)VE or (K)B? (Enter = C)').Trim().ToUpper()
@@ -56,7 +56,7 @@
         $isDryRun = $true
         if ($Execute) { $isDryRun = $false }
         elseif (-not $DryRun) { $isDryRun = Read-YesNo 'Dry run (no downloads or changes)?' $true }
-        Write-Log "CVEs: $($CveId -join ', ') | KBs: $($KbId -join ', ') | Mode: $(if ($isDryRun) {'DRY RUN'} else {'REAL RUN'})"
+        Write-Log "CVEs: $($CveId -join ', ') | KBs: $($KbId -join ', ') | Mode: $(if ($isDryRun) {'DRY RUN'} else {'REAL RUN'})" -LogOnly
 
         if ($KbId) {
             $kbTable = @{}
@@ -85,12 +85,14 @@
         foreach ($kb in ($kbTable.Keys | Sort-Object)) {
             $entry = $kbTable[$kb]
             $installed = Test-KbInstalled -Kb $kb -Packages $packages -FixedBuild @($entry.Fixed | Select-Object -Unique)
-            Write-Log "$kb | $($entry.Cves -join ', ') | $($entry.Products -join '; ') | $(if ($installed) {'INSTALLED'} else {'not found'})"
+            Write-Log "$kb | $($entry.Cves -join ', ') | $($entry.Products -join '; ') | $(if ($installed) {'INSTALLED'} else {'not found'})" -LogOnly
             if ($installed) { $results[$kb] = 'already installed'; continue }
             $isSuperseded = ($supersededKbs -contains $kb) -or ($newestOs -and $osBuilds.ContainsKey($kb) -and $osBuilds[$kb] -lt $newestOs.Value)
             if ($isSuperseded) {
-                Write-Log "  $kb is superseded by a newer KB in this list. Skipped."
-                $results[$kb] = 'superseded (MSRC)'; continue
+                Write-Log "  $kb is superseded by a newer KB in this list. Skipped." -LogOnly
+                $by = (@($kbTable.Keys | Where-Object { $kbTable[$_].Supersedes -contains $kb }) -join ', ')
+                $results[$kb] = if ($by) { "superseded by $by" } else { 'superseded by a newer build' }
+                continue
             }
             # KB mode: ask MSRC which KB replaces this one (example: KB5134786 is superseded by KB5143581)
             if ($KbId) {
@@ -103,20 +105,20 @@
                         $results[$kb] = "superseded by $newerList"; continue
                     }
                 } else {
-                    Write-Log "  $kb : no superseding KB found in the last 4 MSRC months."
+                    Write-Log "  $kb : no superseding KB found in the last 4 MSRC months." -LogOnly
                 }
             }
             if ($dotNetVersion -and ($entry.Products -match '\.NET Framework') -and ($entry.Products -match '4\.8')) {
                 $installedIs481 = $dotNetVersion.Build -ge 9000
                 $packageIs481 = [bool]($entry.Products -match '4\.8\.1')
                 if ($installedIs481 -ne $packageIs481) {
-                    Write-Log "  $kb targets a different .NET version than installed ($dotNetVersion). Skipped."
+                    Write-Log "  $kb targets a different .NET version than installed ($dotNetVersion). Skipped." -LogOnly
                     $results[$kb] = 'wrong .NET version'; continue
                 }
             }
             if ($isDryRun -or (Read-YesNo "  Install $kb ?" $true)) { $toInstall += $kb } else { $results[$kb] = 'declined' }
         }
-        if (-not $toInstall) { Write-Log 'Nothing to install.'; return }
+        if (-not $toInstall) { Write-Log 'Nothing to install.' -LogOnly; return }
 
         $gotchas = Get-UpdateGotcha
         $rebootPending = [bool]$gotchas.RebootPending
@@ -172,8 +174,9 @@
         Write-Progress -Id 1 -Activity 'Invoke-ManualPatch' -Completed
         foreach ($policy in $changedPolicies) { Set-ItemProperty $policy.Key -Name $policy.Value -Value $policy.OriginalValue; Write-Log "Restored $($policy.Value) = $($policy.OriginalValue)" }
         foreach ($service in $changedServices) { Set-Service $service.Name -StartupType $service.OriginalStartType; Write-Log "Restored service $($service.Name) start type $($service.OriginalStartType)" }
-        foreach ($kb in $results.Keys) { Write-Log "SUMMARY $kb : $($results[$kb])" }
-        Write-Log "Log: $script:LogFile | Downloads: $workFolder"
+        foreach ($kb in $results.Keys) { Write-Log "SUMMARY $kb : $($results[$kb])" -LogOnly }
+        Write-Log "Downloads: $workFolder" -LogOnly
+        Show-PatchResult -Results $results -KbTable $kbTable -CveId $CveId -DryRun $isDryRun -Os $os -LogFile $script:LogFile
         $script:LogFile = $null
     }
     if ($rebootNeeded -or $rebootPending) {
