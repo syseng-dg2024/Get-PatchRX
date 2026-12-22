@@ -50,7 +50,7 @@ function Build-WUFHtmlReport {
     )
     $RootCause = @(Get-WUFRootCause $AllFailures)
 
-    $AllFailures = @($AllFailures | Group-Object { "$($_.HRESULTs)|$($_.Section)" } | ForEach-Object {
+    $AllFailures = @($AllFailures | Group-Object { "$($_.HRESULTs)|$($_.Section)|$($_.KB)|$($_.LogFile)" } | ForEach-Object {
         $dated = $_.Group | Where-Object { $_.Time } | Sort-Object Time | Select-Object -Last 1
         if ($dated) { $dated } else { $_.Group[0] }
     })
@@ -59,8 +59,9 @@ function Build-WUFHtmlReport {
     if ($RootCause) {
         $rc    = Resolve-HRESULT $RootCause[0].Code
         $seen  = if ($RootCause[0].Time) { $RootCause[0].Time.ToString('MM/dd/yyyy HH:mm:ss') } else { 'n/a' }
-        $other = if ($RootCause.Count -gt 1) { "<div class='rc-time'>Also seen: " + (($RootCause[1..($RootCause.Count-1)] | ForEach-Object { "$($_.Code) (x$($_.Count))" }) -join ', ') + "</div>" }
-        $RootHtml = "<div class='rootcause'><div class='rc-title'>Most Likely Root Cause</div><div class='rc-code'>$($rc.Display)</div><div class='rc-time'>Seen $($RootCause[0].Count) time(s). Last seen: $seen</div>$other<div class='rc-action'>$($rc.Actions)</div></div>"
+        $kbs = if ($RootCause[0].Kbs) { " KB: $($RootCause[0].Kbs -join ', ')." }
+        $other = if ($RootCause.Count -gt 1) { "<div class='rc-time'>Also seen: " + (($RootCause[1..($RootCause.Count-1)] | ForEach-Object { "$($_.Code) ($($_.Count) min)" }) -join ', ') + "</div>" }
+        $RootHtml = "<div class='rootcause'><div class='rc-title'>Most Likely Root Cause</div><div class='rc-code'>$($rc.Display)</div><div class='rc-time'>Seen in $($RootCause[0].Count) separate minute(s).$kbs. Last seen: $seen</div>$other<div class='rc-action'>$($rc.Actions)</div></div>"
     }
 
     $HealthHtml = if ($Health) { "<div class='health'><b>System checks (problems only)</b><ul>" + (($Health | ForEach-Object { "<li>$([System.Web.HttpUtility]::HtmlEncode($_))</li>" }) -join '') + "</ul></div>" }
