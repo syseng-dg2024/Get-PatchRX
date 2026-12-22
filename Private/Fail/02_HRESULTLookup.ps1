@@ -72,5 +72,12 @@ $script:HRESULTLookup = @{
     "0x80240440" = @{ Name = "WU_E_PT_ECP_FAILURE_TO_EXTRACT_DIGEST";       Action = "DISM /Online /Cleanup-Image /RestoreHealth and sfc /scannow then reboot and try again" }
     "0x800f0983" = @{ Name = "PSFX_E_MATCHING_COMPONENT_DIRECTORY_MISSING"; Action = "DISM /Online /Cleanup-Image /StartComponentCleanup then /RestoreHealth then sfc /scannow and reboot and try again. Investigate language packs and remove hidden, ghost network adapters." }
     "0x800719e4" = @{ Name = "ERROR_LOG_FULL";                              Action = "C:\ or update log full, run 'fsutil resource setautoreset true C:\' and restart" }
+    "0x80248014" = @{ Name = "WU_E_DS_UNKNOWN / datastore error";           Action = "Windows Update datastore problem. Stop wuauserv and bits, rename C:\Windows\SoftwareDistribution, restart the services, then check for updates again. Also check WSUS or proxy settings." }
+    "0x8007045b" = @{ Name = "ERROR_SHUTDOWN_IN_PROGRESS";                  Action = "A shutdown was in progress during servicing. Reboot, then run DISM /Online /Cleanup-Image /RestoreHealth and retry." }
+    "0x80010108" = @{ Name = "RPC_E_DISCONNECTED";                          Action = "The calling process lost its connection, often from a crash during servicing. Reboot, run DISM /RestoreHealth, and check the System log for crashes at that time." }
+    "0x80080005" = @{ Name = "CO_E_SERVER_EXEC_FAILURE";                    Action = "A COM server failed to start. Make sure TrustedInstaller and Windows Modules Installer are not disabled, then run DISM /RestoreHealth." }
+    "0x80070bc9" = @{ Name = "ERROR_FAIL_REBOOT_REQUIRED";                  Action = "A reboot is pending and blocks the install. Restart, then retry." }
+    "0x80073712" = @{ Name = "ERROR_SXS_COMPONENT_STORE_CORRUPT";           Action = "A component store file is missing. Run DISM /Online /Cleanup-Image /RestoreHealth, then sfc /scannow." }
+    "0x8007371b" = @{ Name = "ERROR_SXS_TRANSACTION_CLOSURE_INCOMPLETE";    Action = "Component transaction is incomplete. Run DISM /RestoreHealth and check for a leftover pending.xml." }
     "0x800f0805" = @{ Name = "CBS_E_INVALID_PACKAGE";                       Action = "Download error. Try running the Windows Update health check: https://support.microsoft.com/en-us/topic/kb4023057-update-for-windows-update-service-components-fccad0ca-dc10-2e46-9ed1-7e392450fb3a" }
 }

@@ -47,14 +47,14 @@ function Invoke-FailureReport {
     if ([string]::IsNullOrEmpty($LogFolder))    { $LogFolder    = $script:LogDir }
     if ([string]::IsNullOrEmpty($ReportFolder)) { $ReportFolder = $script:ReportDir }
 
-    $Today   = Get-Date -Format "MM-dd-yyyy"
+    $Today   = (Get-Date).ToString('MM-dd-yyyy-hh-mmtt', [Globalization.CultureInfo]::InvariantCulture)
     $LogFile = Join-Path $LogFolder "Invoke-FailureReport_Log_$Today.log"
 
     $script:WUFContextLines = $ContextLines
     if (-not (Test-Path $LogFolder))    { New-Item -Path $LogFolder    -ItemType Directory | Out-Null }
     if (-not (Test-Path $ReportFolder)) { New-Item -Path $ReportFolder -ItemType Directory | Out-Null }
     $script:WUFLogFile = $LogFile
-    $Report            = Join-Path $ReportFolder "Invoke-FailureReport_Report_$Today.html"
+    $Report            = Join-Path $ReportFolder "$($env:COMPUTERNAME)_Windows-Update-Forensics-$Today.html"
 
     $IsAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     if (-not $IsAdmin) {

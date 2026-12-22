@@ -57,7 +57,7 @@ function Build-WUFHtmlReport {
 <html>
 <head>
 <meta charset='UTF-8'>
-<title>Invoke-FailureReport Report - $Today</title>
+<title>Windows Update Forensics - $env:COMPUTERNAME - $Today</title>
 <style>
   body { font-family: Arial, sans-serif; margin: 20px; font-size: 13px; }
   h1 { color: #2E5C6E; margin-bottom: 4px; }

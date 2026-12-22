@@ -38,7 +38,7 @@
                     $days = 14
                     if ($answer -match '^\d+$' -and [int]$answer -gt 0) { $days = [int]$answer }
                     Invoke-FailureReport -DaysBack $days
-                    $report = Join-Path $script:ReportDir ("Invoke-FailureReport_Report_{0}.html" -f (Get-Date -Format 'MM-dd-yyyy'))
+                    $report = (Get-ChildItem $script:ReportDir -Filter '*Windows-Update-Forensics*' | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
                     if ((Test-Path $report) -and (Read-YesNo 'Open the report now?' $true)) { Invoke-Item $report }
                 }
                 '3' { Invoke-ManualPatch }
