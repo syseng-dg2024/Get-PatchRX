@@ -41,7 +41,12 @@
         Write-Log "$env:COMPUTERNAME | $($os.Caption) build $($os.Build) | user $env:USERNAME" -LogOnly
 
         if (-not $CveId -and -not $KbId) {
-            $mode = (Read-Host 'Patch by (C)VE or (K)B? (Enter = C)').Trim().ToUpper()
+            do {
+                $mode = (Read-Host 'Patch by (C)VE or (K)B? (Enter = C)').Trim().ToUpper()
+                if ($mode -eq '') { $mode = 'C' }
+                $validMode = $mode -in 'C', 'CVE', 'K', 'KB'
+                if (-not $validMode) { Write-Warning 'Enter C for CVE or K for KB only.' }
+            } until ($validMode)
             if ($mode -like 'K*') {
                 $KbId = Read-Host 'KB numbers, comma-separated'
             } else {
