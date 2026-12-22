@@ -69,3 +69,19 @@ function Get-WUFHealth {
     }
     return $h
 }
+
+function Get-WUFSpecs {
+    $o  = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
+    $ub = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue).UBR
+    $c  = Get-PSDrive C -ErrorAction SilentlyContinue
+    $rb = (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') -or (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired')
+    $sv = (Get-Service wuauserv, bits, TrustedInstaller, cryptsvc -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name)=$($_.Status)/$($_.StartType)" }) -join ', '
+    $hf = Get-HotFix -ErrorAction SilentlyContinue | Sort-Object InstalledOn -Descending | Select-Object -First 3 | ForEach-Object { "$($_.HotFixID) ($($_.InstalledOn.ToString('MM/dd')))" }
+    @(
+        "Host: $env:COMPUTERNAME | $($o.Caption) | build $($o.BuildNumber).$ub"
+        "Last boot: $($o.LastBootUpTime) | Free on C: $(if ($c) { '{0:N1} GB' -f ($c.Free/1GB) } else { 'n/a' })"
+        "Reboot pending: $rb | pending.xml: $(Test-Path 'C:\Windows\WinSxS\pending.xml')"
+        "Services: $sv"
+        "Latest hotfixes: $($hf -join ', ')"
+    )
+}

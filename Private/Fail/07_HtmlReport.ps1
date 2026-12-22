@@ -46,7 +46,8 @@ function Build-WUFHtmlReport {
         [string]$ReportPath,
         [int]$DaysBack,
         [string]$Today,
-        [string[]]$Health
+        [string[]]$Health,
+        [string[]]$Specs
     )
     $RootCause = @(Get-WUFRootCause $AllFailures)
 
@@ -61,9 +62,10 @@ function Build-WUFHtmlReport {
         $seen  = if ($RootCause[0].Time) { $RootCause[0].Time.ToString('MM/dd/yyyy HH:mm:ss') } else { 'n/a' }
         $kbs = if ($RootCause[0].Kbs) { " KB: $($RootCause[0].Kbs -join ', ')." }
         $other = if ($RootCause.Count -gt 1) { "<div class='rc-time'>Also seen: " + (($RootCause[1..($RootCause.Count-1)] | ForEach-Object { "$($_.Code) ($($_.Count) min)" }) -join ', ') + "</div>" }
-        $RootHtml = "<div class='rootcause'><div class='rc-title'>Most Likely Root Cause</div><div class='rc-code'>$($rc.Display)</div><div class='rc-time'>Seen in $($RootCause[0].Count) separate minute(s).$kbs. Last seen: $seen</div>$other<div class='rc-action'>$($rc.Actions)</div></div>"
+        $RootHtml = "<div class='rootcause'><div class='rc-title'>Most Likely Root Cause</div><div class='rc-code'>$($rc.Display)</div><div class='rc-time'>Seen in $($RootCause[0].Count) separate minute(s).$kbs Last seen: $seen</div>$other<div class='rc-action'>$($rc.Actions)</div></div>"
     }
 
+    $SpecsHtml = if ($Specs) { "<div class='disclaimer'><b>System</b><br>" + (($Specs | ForEach-Object { [System.Web.HttpUtility]::HtmlEncode($_) }) -join '<br>') + "</div>" }
     $HealthHtml = if ($Health) { "<div class='health'><b>System checks (problems only)</b><ul>" + (($Health | ForEach-Object { "<li>$([System.Web.HttpUtility]::HtmlEncode($_))</li>" }) -join '') + "</ul></div>" }
 
     $Keys     = @($AllFailures | ForEach-Object { Get-WUFSectionKey $_.Section })
@@ -121,6 +123,7 @@ $SecCss
   Validate any suggested registry edits, file deletions, or repair commands in your environment.
 </div>
 <p class='summary'>Report generated: $(Get-Date -Format "MM/dd/yyyy HH:mm:ss")</p>
+$SpecsHtml
 $RootHtml
 $HealthHtml
 <div class='summary-boxes'>

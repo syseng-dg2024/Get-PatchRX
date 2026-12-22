@@ -18,7 +18,7 @@ function Invoke-FailureReport {
     Safe to close or disconnect the calling session after the launcher exits.
 
 .PARAMETER DaysBack
-    How many days back to scan. Default: 14.
+    How many days back to scan.
 
 .PARAMETER OutputFolder
     Folder for the HTML report and progress log. Default: the Logs and Reports folders under the Get-PatchRX folder.
@@ -38,7 +38,7 @@ function Invoke-FailureReport {
     [CmdletBinding()]
     param(
         [switch]$Background,
-        [int]$DaysBack        = 1,
+        [Parameter(Mandatory)][ValidateRange(1,365)][int]$DaysBack,
         [string]$LogFolder    = '',
         [string]$ReportFolder = '',
         [int]$ContextLines    = 5
@@ -128,6 +128,6 @@ function Invoke-FailureReport {
         return
     }
 
-    Build-WUFHtmlReport -AllFailures $AllFailures -ReportPath $Report -DaysBack $DaysBack -Today $Today -Health @(Get-WUFHealth $CutoffDate)
+    Build-WUFHtmlReport -AllFailures $AllFailures -ReportPath $Report -DaysBack $DaysBack -Today $Today -Health @(Get-WUFHealth $CutoffDate) -Specs @(Get-WUFSpecs)
     Write-WUFLog "Report saved to: $Report"
 }
