@@ -65,7 +65,7 @@ function Build-WUFHtmlReport {
         $RootHtml = "<div class='rootcause'><div class='rc-title'>Most Likely Root Cause</div><div class='rc-code'>$($rc.Display)</div><div class='rc-time'>Seen in $($RootCause[0].Count) separate minute(s).$kbs Last seen: $seen</div>$other<div class='rc-action'>$($rc.Actions)</div></div>"
     }
 
-    $SpecsHtml = if ($Specs) { "<div class='disclaimer'><b>System</b><br>" + (($Specs | ForEach-Object { [System.Web.HttpUtility]::HtmlEncode($_) }) -join '<br>') + "</div>" }
+    $SpecsHtml = if ($Specs) { "<h3>System</h3><table style='width:auto;table-layout:auto'>" + (($Specs | ForEach-Object { $p = $_ -split '\|', 2; "<tr><td><b>$([System.Web.HttpUtility]::HtmlEncode($p[0]))</b></td><td>$([System.Web.HttpUtility]::HtmlEncode($p[1]))</td></tr>" }) -join '') + "</table>" }
     $HealthHtml = if ($Health) { "<div class='health'><b>System checks (problems only)</b><ul>" + (($Health | ForEach-Object { "<li>$([System.Web.HttpUtility]::HtmlEncode($_))</li>" }) -join '') + "</ul></div>" }
 
     $Keys     = @($AllFailures | ForEach-Object { Get-WUFSectionKey $_.Section })
@@ -123,7 +123,6 @@ $SecCss
   Validate any suggested registry edits, file deletions, or repair commands in your environment.
 </div>
 <p class='summary'>Report generated: $(Get-Date -Format "MM/dd/yyyy HH:mm:ss")</p>
-$SpecsHtml
 $RootHtml
 $HealthHtml
 <div class='summary-boxes'>
@@ -155,6 +154,6 @@ $SecBoxes
         $HTML += "</tr>`n"
     }
 
-    $HTML += "</table></body></html>"
+    $HTML += "</table>$SpecsHtml</body></html>"
     $HTML | Out-File $ReportPath -Encoding UTF8
 }
