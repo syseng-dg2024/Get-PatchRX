@@ -65,21 +65,17 @@
     $All += Scan-WUFSetupDiag -Path $Diag -Section 'SetupDiag'
     $Tmp | Remove-Item -Recurse -Force -EA SilentlyContinue
 
-    # Install triggers: Windows Update (43) or a non-WUA servicing change (manual)
+    # Install triggers: Setup event 1 with target state Installed
     $Anchors = @()
-    $Wu = 'Microsoft-Windows-WindowsUpdateClient/Operational'
-    $Q1 = @{ LogName = $Wu; Id = 43; StartTime = $Cutoff }
-    foreach ($e in @(Get-WinEvent -FilterHashtable $Q1 -EA SilentlyContinue)) {
-        $Anchors += [PSCustomObject]@{ Time = $e.TimeCreated; Kind = 'Windows Update'
-            Title = ([string]$e.Message -replace '\s+', ' ') }
-    }
-    $Q2 = @{ LogName = 'Setup'; ProviderName = 'Microsoft-Windows-Servicing'
-             Id = 1; StartTime = $Cutoff }
-    foreach ($e in @(Get-WinEvent -FilterHashtable $Q2 -EA SilentlyContinue)) {
-        if ($e.Message -notmatch 'WindowsUpdateAgent') {
-            $Anchors += [PSCustomObject]@{ Time = $e.TimeCreated; Kind = 'Manual (.msu/DISM)'
-                Title = ([string]$e.Message -replace '\s+', ' ') }
-        }
+    $Q = @{ LogName = 'Setup'; ProviderName = 'Microsoft-Windows-Servicing'
+            Id = 1; StartTime = $Cutoff }
+    foreach ($e in @(Get-WinEvent -FilterHashtable $Q -EA SilentlyContinue)) {
+        $m = [string]$e.Message
+        if ($m -notmatch 'Target state is Installed') { continue }
+        $kind = 'Manual (.msu/DISM)'
+        if ($m -match 'Client id: WindowsUpdateAgent') { $kind = 'Windows Update' }
+        $Anchors += [PSCustomObject]@{ Time = $e.TimeCreated; Kind = $kind
+            Title = ($m -replace '\s+', ' ') }
     }
 
     if (-not $All) {
