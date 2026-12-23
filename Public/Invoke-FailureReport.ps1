@@ -90,6 +90,19 @@ function Invoke-FailureReport {
 
     Write-WUFLog "Starting CBS / Panther scan..."
     $AllFailures += Scan-WUFLogFile -Path $CBSPath -StartDate $CutoffDate -Section "CBS / Panther"
+    $CbsDir = Split-Path $CBSPath
+    foreach ($l in Get-ChildItem $CbsDir -Filter 'CBSPersist*.log' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $CutoffDate }) {
+        $AllFailures += Scan-WUFLogFile -Path $l.FullName -StartDate $CutoffDate -Section "CBS / Panther"
+    }
+    foreach ($cab in Get-ChildItem $CbsDir -Filter 'CBSPersist*.cab' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $CutoffDate }) {
+        $tmp = Join-Path $script:TempDir "cbs_$($cab.BaseName)"
+        New-Item $tmp -ItemType Directory -Force | Out-Null
+        expand.exe -F:* $cab.FullName $tmp | Out-Null
+        foreach ($l in Get-ChildItem $tmp -Filter '*.log' -ErrorAction SilentlyContinue) {
+            $AllFailures += Scan-WUFLogFile -Path $l.FullName -StartDate $CutoffDate -Section "CBS / Panther"
+        }
+        Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
     foreach ($f in $PantherFiles) {
         $AllFailures += Scan-WUFLogFile -Path $f.FullName -StartDate $CutoffDate -Section "CBS / Panther"
     }
