@@ -90,5 +90,6 @@ $script:HRESULTLookup = @{
     "0x80070bc9" = @{ Name = "ERROR_FAIL_REBOOT_REQUIRED";                  Action = "A reboot is pending and blocks the install. Restart, then retry." }
     "0x80073712" = @{ Name = "ERROR_SXS_COMPONENT_STORE_CORRUPT";           Action = "A component store file is missing. Run DISM /Online /Cleanup-Image /RestoreHealth, then sfc /scannow." }
     "0x8007371b" = @{ Name = "ERROR_SXS_TRANSACTION_CLOSURE_INCOMPLETE";    Action = "Component transaction is incomplete. Run DISM /RestoreHealth and check for a leftover pending.xml." }
+    "0x80073aa2" = @{ Name = "ERROR_EVT_CONFIGURATION_ERROR (Win32 15010)"; Action = "An event log provider or channel manifest failed to register during servicing. Find the 'wevtconfig warning' lines just before the Error line to see which channel conflicts with which provider. Check with wevtutil ep and wevtutil gp <provider>. Then run DISM /Online /Cleanup-Image /RestoreHealth and retry." }
     "0x800f0805" = @{ Name = "CBS_E_INVALID_PACKAGE";                       Action = "Package in the component store is invalid. Run DISM /Online /Cleanup-Image /RestoreHealth, then retry." }
 }

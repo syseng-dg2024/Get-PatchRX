@@ -26,7 +26,9 @@
             Section  = $Section
             LogFile  = (Split-Path $Path -Leaf)
             KB       = Extract-KB $Ctx
-            HRESULTs = if ($Own) { $Own } else { Extract-HRESULTs $Ctx }
+            HRESULTs = if ($Own) { $Own } else {
+                $c = Extract-HRESULTs $Ctx
+                if ($c) { $c } else { 'n/a' } }
             Line     = $Line.Trim()
             Pre      = $Pre
             Context  = $Ctx

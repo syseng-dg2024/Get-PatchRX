@@ -25,11 +25,17 @@ function Read-WUFFileLines {
 function Extract-HRESULTs {
     param([string]$Text)
     $Clean = $Text -replace '\[gle=0x[0-9A-Fa-f]+\]', ''
-    $found = [regex]::Matches($Clean, '0x[0-9A-Fa-f]{7,8}')
-    $codes = $found | ForEach-Object { $_.Value.ToLower() } |
-             Where-Object { $_ -ne '0x00000000' -and $_ -match '^0x[89ce]' } |
-             Select-Object -Unique
-    if ($codes) { return $codes -join ', ' } else { return '' }
+    $codes = @()
+    foreach ($m in [regex]::Matches($Clean, '0x[0-9A-Fa-f]{7,8}')) {
+        $v = $m.Value.ToLower()
+        if ($v -ne '0x00000000' -and $v -match '^0x[89ce]') { $codes += $v }
+    }
+    foreach ($m in [regex]::Matches($Clean, 'HRESULT_FROM_WIN32\((\d+)\)')) {
+        $n = [int64]$m.Groups[1].Value
+        if ($n -gt 0 -and $n -lt 65536) { $codes += ('0x8007{0:x4}' -f $n) }
+    }
+    $codes = @($codes | Select-Object -Unique)
+    if ($codes.Count) { return $codes -join ', ' } else { return '' }
 }
 
 function Extract-KB {

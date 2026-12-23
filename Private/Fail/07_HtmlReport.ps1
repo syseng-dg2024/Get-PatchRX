@@ -56,24 +56,34 @@ function Build-WUFHtmlReport {
     $enc = $script:Esc
     $fmt = 'MM/dd/yyyy HH:mm:ss'
 
-    # Newest trigger with a failure after it. Prefer hard failures.
+    # Pick the first Error-severity line after the install trigger
     $Real = @($AllFailures | Where-Object {
         $_.Time -and $_.HRESULTs -and $_.Line -match $script:WUFRealRx })
     $Anc   = @($Anchors | Sort-Object Time)
+    $ErrRx  = '^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\s+(Fatal )?Error\s'
+    $ScanRx = 'AGENT_DETECTION|Software Synchronization|failed to check for updates|^Event 25:'
     $First = $null; $Trig = $null; $Cand = @(); $Label = ''
-    for ($i = $Anc.Count - 1; $i -ge 0 -and -not $First; $i--) {
-        $from = $Anc[$i].Time.AddMinutes(-1)
-        $to = if ($i -lt $Anc.Count - 1) { $Anc[$i + 1].Time } else { $Anc[$i].Time.AddHours(6) }
-        $Cand = @($Real | Where-Object { $_.Time -ge $from -and $_.Time -lt $to } |
-                 Sort-Object Time)
-                 $hit = $Cand | Where-Object { $_.Line -match $script:WUFHardRx -and
-                 $_.Line -notmatch 'AGENT_DETECTION|Software Synchronization|failed to check for updates|^Event 25:' } |
-               Select-Object -First 1
-        $Label = 'First hard failure'
-        if (-not $hit -and $Cand) {
-            $hit = $Cand[0]; $Label = 'First failure (warning level only)'
+    foreach ($tier in 1, 2, 3) {
+        for ($i = $Anc.Count - 1; $i -ge 0 -and -not $First; $i--) {
+            $from = $Anc[$i].Time.AddMinutes(-1)
+            $to = if ($i -lt $Anc.Count - 1) { $Anc[$i + 1].Time } else { $Anc[$i].Time.AddHours(6) }
+            $c = @($Real | Where-Object { $_.Time -ge $from -and $_.Time -lt $to } |
+                   Sort-Object Time)
+            $hit = $null
+            if ($tier -eq 1) {
+                $hit = $c | Where-Object { $_.Section -ne 'Event Log' -and $_.Line -match $ErrRx } |
+                       Select-Object -First 1
+                $Label = 'First Error-severity line'
+            } elseif ($tier -eq 2) {
+                $hit = $c | Where-Object { $_.Line -match $script:WUFHardRx -and
+                       $_.Line -notmatch $ScanRx } | Select-Object -First 1
+                $Label = 'First hard failure'
+            } elseif ($c) {
+                $hit = $c[0]; $Label = 'First failure (warning level only)'
+            }
+            if ($hit) { $First = $hit; $Trig = $Anc[$i]; $Cand = $c }
         }
-        if ($hit) { $First = $hit; $Trig = $Anc[$i] }
+        if ($First) { break }
     }
 
     $Top = ''
