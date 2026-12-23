@@ -5,6 +5,10 @@
     eventlog = @{ Label = 'Event Log';     Color = '#d68910' }
 }
 
+# A "hard" failure: Error severity, rollback, event-log or history failure
+$script:WUFHardRx = '^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\s+(Fatal )?Error\s' +
+    '|Rolling back|Reboot failed|\tFailure\t|^!!!|^Event \d+:|^(Failed|Aborted):'
+
 # HTML escape without .NET types (Constrained Language Mode safe)
 $script:Esc = {
     param($s)
@@ -52,36 +56,53 @@ function Build-WUFHtmlReport {
     $enc = $script:Esc
     $fmt = 'MM/dd/yyyy HH:mm:ss'
 
-    # Newest install trigger that has a real failure after it
+    # Newest trigger with a failure after it. Prefer hard failures.
     $Real = @($AllFailures | Where-Object {
         $_.Time -and $_.HRESULTs -and $_.Line -match $script:WUFRealRx })
     $Anc   = @($Anchors | Sort-Object Time)
-    $First = $null; $Trig = $null
+    $First = $null; $Trig = $null; $Cand = @(); $Label = ''
     for ($i = $Anc.Count - 1; $i -ge 0 -and -not $First; $i--) {
         $from = $Anc[$i].Time.AddMinutes(-1)
         $to = if ($i -lt $Anc.Count - 1) { $Anc[$i + 1].Time } else { $Anc[$i].Time.AddHours(6) }
-        $hit = $Real | Where-Object { $_.Time -ge $from -and $_.Time -lt $to } |
-               Sort-Object Time | Select-Object -First 1
+        $Cand = @($Real | Where-Object { $_.Time -ge $from -and $_.Time -lt $to } |
+                 Sort-Object Time)
+        $hit = $Cand | Where-Object { $_.Line -match $script:WUFHardRx } |
+               Select-Object -First 1
+        $Label = 'First hard failure'
+        if (-not $hit -and $Cand) {
+            $hit = $Cand[0]; $Label = 'First failure (warning level only)'
+        }
         if ($hit) { $First = $hit; $Trig = $Anc[$i] }
     }
 
     $Top = ''
     if ($First) {
         $r = Resolve-HRESULT $First.HRESULTs
-        $Top = "<div class='rootcause'><div class='rc-title'>Install trigger and first failure</div>" +
+        $secs = [int]($First.Time - $Trig.Time).TotalSeconds
+        $Warn = @($Cand | Where-Object {
+            $_.Time -lt $First.Time -and $_.Line -notmatch $script:WUFHardRx })
+        $WarnHtml = ''
+        if ($Warn) {
+            $w = [string]$Warn[0].Line
+            if ($w.Length -gt 150) { $w = $w.Substring(0, 150) + '...' }
+            $WarnHtml = "<div class='rc-code'><b>Earlier warnings:</b> $($Warn.Count) " +
+                "info-level line(s) before this, first at $($Warn[0].Time.ToString('HH:mm:ss')) " +
+                "- $(& $enc $w)</div>"
+        }
+        $Top = "<div class='rootcause'><div class='rc-title'>$Label after install trigger</div>" +
             "<div class='rc-code'><b>Trigger:</b> $($Trig.Kind) at " +
             "$($Trig.Time.ToString($fmt)) - $(& $enc $Trig.Title)</div>" +
-            "<div class='rc-code'><b>First failure:</b> $($First.Time.ToString($fmt)) " +
-            "in $(& $enc $First.LogFile) (+$([int]($First.Time - $Trig.Time).TotalSeconds) s)</div>" +
+            "<div class='rc-code'><b>Failure:</b> $($First.Time.ToString($fmt)) " +
+            "in $(& $enc $First.LogFile) (+$secs s)</div>" +
             "<div class='rc-code'><b>Error:</b> $(& $enc $First.Line)</div>" +
-            "<div class='rc-code'><b>Code:</b> $($r.Display)</div>" +
+            "<div class='rc-code'><b>Code:</b> $($r.Display)</div>$WarnHtml" +
             "<div class='rc-action'>$($r.Actions)</div></div>"
         $lead = $First.Pre
         if ($lead) { $lead += "`n" }
         $LeadObj = [PSCustomObject]@{ Section = $First.Section; Context = "$lead$($First.Context)" }
         $Top += "<h3>Lead-up in $(& $enc $First.LogFile)</h3>$(Format-WUFContext $LeadObj)"
 
-        # Correlate every dataset around the first failure
+        # Correlate every dataset around the failure
         $w0 = $First.Time.AddSeconds(-60); $w1 = $First.Time.AddSeconds(120)
         $Near = @($AllFailures | Where-Object { $_.Time -and $_.Time -ge $w0 -and $_.Time -le $w1 } |
             Sort-Object Time)
@@ -101,7 +122,7 @@ function Build-WUFHtmlReport {
         }
         $Same = @($Near | Where-Object { $_.HRESULTs -eq $First.HRESULTs } |
             ForEach-Object { $_.LogFile } | Select-Object -Unique)
-        $Top += "<h3>Correlation: 1 min before to 2 min after the first failure</h3>" +
+        $Top += "<h3>Correlation: 1 min before to 2 min after the failure</h3>" +
             "<p class='summary'>The first code also appears in $($Same.Count) source(s): " +
             "$(& $enc ($Same -join ', '))</p>" +
             "<table><tr><th style='width:70px'>Time</th><th style='width:200px'>Source</th>" +
