@@ -16,7 +16,7 @@ $script:HRESULTLookup = @{
     "0x80240020" = @{ Name = "WU_E_NO_INTERACTIVE_USER";                    Action = "No interactive user is signed in. Run from an elevated session or sign in, then retry." }
     "0x80070bc2" = @{ Name = "ERROR_SUCCESS_REBOOT_REQUIRED";               Action = "Installed. A reboot is required to finish." }
     "0x80073701" = @{ Name = "ERROR_SXS_ASSEMBLY_MISSING";                  Action = "Apply Everyone Read/Write permissions to HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages and restart. Alternatively run: DISM /Online /Cleanup-Image /RestoreHealth, then SFC /scannow. If DISM fails, mount the OS ISO and use /Source. May require in-place repair install." }
-    "0x800f080c" = @{ Name = "Do not recognize feature or package";         Action = "Remove unused optional features, check for .NET framework errors." }
+    "0x800f080c" = @{ Name = "Do not recognize feature or package";         Action = "Run DISM /Online /Cleanup-Image /RestoreHealth, then retry. Check for .NET framework errors." }
     "0x80070032" = @{ Name = "ERROR_NOT_SUPPORTED";                         Action = "Clean boot, investigate for .dll near the error in the CBS.log." }
     "0xd015000c" = @{ Name = "STATUS_SXS_ASSEMBLY_MISSING";                 Action = "Side-by-side assembly missing. Typically paired with 0x80073701 - run DISM /RestoreHealth and SFC /scannow." }
     "0x800736b3" = @{ Name = "ERROR_SXS_ASSEMBLY_NOT_FOUND";                Action = "Assembly not found in WinSxS. Run DISM /RestoreHealth. If persistent, check CBS log for the specific assembly name and verify WinSxS integrity." }
@@ -90,5 +90,5 @@ $script:HRESULTLookup = @{
     "0x80070bc9" = @{ Name = "ERROR_FAIL_REBOOT_REQUIRED";                  Action = "A reboot is pending and blocks the install. Restart, then retry." }
     "0x80073712" = @{ Name = "ERROR_SXS_COMPONENT_STORE_CORRUPT";           Action = "A component store file is missing. Run DISM /Online /Cleanup-Image /RestoreHealth, then sfc /scannow." }
     "0x8007371b" = @{ Name = "ERROR_SXS_TRANSACTION_CLOSURE_INCOMPLETE";    Action = "Component transaction is incomplete. Run DISM /RestoreHealth and check for a leftover pending.xml." }
-    "0x800f0805" = @{ Name = "CBS_E_INVALID_PACKAGE";                       Action = "Download error. Try running the Windows Update health check: https://support.microsoft.com/en-us/topic/kb4023057-update-for-windows-update-service-components-fccad0ca-dc10-2e46-9ed1-7e392450fb3a" }
+    "0x800f0805" = @{ Name = "CBS_E_INVALID_PACKAGE";                       Action = "Package in the component store is invalid. Run DISM /Online /Cleanup-Image /RestoreHealth, then retry." }
 }

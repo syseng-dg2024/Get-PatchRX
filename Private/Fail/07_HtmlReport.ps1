@@ -50,9 +50,9 @@ function Build-WUFHtmlReport {
         [string[]]$Health, [string[]]$Specs, [array]$Anchors
     )
     $enc = $script:Esc
-    $RootCause = @(Get-WUFRootCause $AllFailures)
+    $fmt = 'MM/dd/yyyy HH:mm:ss'
 
-    # First real failure after the newest install trigger that has one
+    # Newest install trigger that has a real failure after it
     $Real = @($AllFailures | Where-Object {
         $_.Time -and $_.HRESULTs -and $_.Line -match $script:WUFRealRx })
     $Anc   = @($Anchors | Sort-Object Time)
@@ -64,75 +64,83 @@ function Build-WUFHtmlReport {
                Sort-Object Time | Select-Object -First 1
         if ($hit) { $First = $hit; $Trig = $Anc[$i] }
     }
-    $FirstHtml = ''
+
+    $Top = ''
     if ($First) {
-        $r  = Resolve-HRESULT $First.HRESULTs
-        $tt = $Trig.Time.ToString('MM/dd/yyyy HH:mm:ss')
-        $ft = $First.Time.ToString('MM/dd/yyyy HH:mm:ss')
-        $FirstHtml = "<div class='rootcause'>" +
-            "<div class='rc-title'>First Failure After Install Started</div>" +
-            "<div class='rc-code'><b>Trigger:</b> $($Trig.Kind) at $tt - $(& $enc $Trig.Title)</div>" +
-            "<div class='rc-code'><b>First failure:</b> $ft in $(& $enc $First.LogFile)</div>" +
+        $r = Resolve-HRESULT $First.HRESULTs
+        $Top = "<div class='rootcause'><div class='rc-title'>Install trigger and first failure</div>" +
+            "<div class='rc-code'><b>Trigger:</b> $($Trig.Kind) at " +
+            "$($Trig.Time.ToString($fmt)) - $(& $enc $Trig.Title)</div>" +
+            "<div class='rc-code'><b>First failure:</b> $($First.Time.ToString($fmt)) " +
+            "in $(& $enc $First.LogFile) (+$([int]($First.Time - $Trig.Time).TotalSeconds) s)</div>" +
             "<div class='rc-code'><b>Error:</b> $(& $enc $First.Line)</div>" +
             "<div class='rc-code'><b>Code:</b> $($r.Display)</div>" +
             "<div class='rc-action'>$($r.Actions)</div></div>"
+        $lead = $First.Pre
+        if ($lead) { $lead += "`n" }
+        $LeadObj = [PSCustomObject]@{ Section = $First.Section; Context = "$lead$($First.Context)" }
+        $Top += "<h3>Lead-up in $(& $enc $First.LogFile)</h3>$(Format-WUFContext $LeadObj)"
+
+        # Correlate every dataset around the first failure
+        $w0 = $First.Time.AddSeconds(-60); $w1 = $First.Time.AddSeconds(120)
+        $Near = @($AllFailures | Where-Object { $_.Time -and $_.Time -ge $w0 -and $_.Time -le $w1 } |
+            Sort-Object Time)
+        $Corr = @($Near | Group-Object { "$($_.LogFile)|$($_.HRESULTs)" } | ForEach-Object {
+            $g = @($_.Group)
+            [PSCustomObject]@{ Time = $g[0].Time; Log = $g[0].LogFile; Code = $g[0].HRESULTs
+                Count = $g.Count; Line = $g[0].Line }
+        } | Sort-Object Time | Select-Object -First 30)
+        $cr = foreach ($c in $Corr) {
+            $ln = [string]$c.Line
+            if ($ln.Length -gt 160) { $ln = $ln.Substring(0, 160) + '...' }
+            $nm = (Resolve-HRESULT $c.Code).Display
+            $mark = ''
+            if ($c.Code -eq $First.HRESULTs) { $mark = ' style="background:#ffe9e6"' }
+            "<tr$mark><td>$($c.Time.ToString('HH:mm:ss'))</td><td>$(& $enc $c.Log)</td>" +
+                "<td>$nm</td><td>$($c.Count)</td><td>$(& $enc $ln)</td></tr>"
+        }
+        $Same = @($Near | Where-Object { $_.HRESULTs -eq $First.HRESULTs } |
+            ForEach-Object { $_.LogFile } | Select-Object -Unique)
+        $Top += "<h3>Correlation: 1 min before to 2 min after the first failure</h3>" +
+            "<p class='summary'>The first code also appears in $($Same.Count) source(s): " +
+            "$(& $enc ($Same -join ', '))</p>" +
+            "<table><tr><th style='width:70px'>Time</th><th style='width:200px'>Source</th>" +
+            "<th style='width:260px'>Code</th><th style='width:50px'>Hits</th><th>First line</th></tr>" +
+            ($cr -join '') + '</table>'
     } elseif (-not $Anc) {
-        $FirstHtml = "<div class='health'>No install trigger found in this window," +
+        $Top = "<div class='health'>No install trigger found in this window," +
             ' so no first failure was picked.</div>'
+    } else {
+        $Top = "<div class='health'>Install trigger(s) found but no failure followed them.</div>"
     }
 
-    # De-duplicate: latest row per code / section / KB / log
-    $AllFailures = @($AllFailures | Group-Object {
-        "$($_.HRESULTs)|$($_.Section)|$($_.KB)|$($_.LogFile)" } | ForEach-Object {
-        $d = $_.Group | Where-Object Time | Sort-Object Time | Select-Object -Last 1
-        if ($d) { $d } else { $_.Group[0] }
-    })
-
-    $RootHtml = ''
-    if ($RootCause) {
-        $rc   = Resolve-HRESULT $RootCause[0].Code
-        $seen = 'n/a'
-        if ($RootCause[0].Time) { $seen = $RootCause[0].Time.ToString('MM/dd/yyyy HH:mm:ss') }
-        $kbs  = if ($RootCause[0].Kbs) { " KB: $($RootCause[0].Kbs -join ', ')." } else { '' }
-        $more = ''
-        if ($RootCause.Count -gt 1) {
-            $list = $RootCause[1..($RootCause.Count - 1)] |
-                ForEach-Object { "$($_.Code) ($($_.Count) min)" }
-            $more = "<div class='rc-time'>Also seen: $($list -join ', ')</div>"
-        }
-        $RootHtml = "<div class='rootcause'>" +
-            "<div class='rc-title'>Most Frequent Serious Code</div>" +
-            "<div class='rc-code'>$($rc.Display)</div><div class='rc-time'>Seen in " +
-            "$($RootCause[0].Count) separate minute(s).$kbs Last seen: $seen</div>" +
-            "$more<div class='rc-action'>$($rc.Actions)</div></div>"
-    }
-
-    $SpecsHtml = ''
-    if ($Specs) {
-        $rows = foreach ($s in $Specs) {
-            $p = $s -split '\|', 2
-            "<tr><td><b>$(& $enc $p[0])</b></td><td>$(& $enc $p[1])</td></tr>"
-        }
-        $SpecsHtml = "<h3>System</h3><table style='width:auto;table-layout:auto'>" +
-            ($rows -join '') + '</table>'
-    }
     $HealthHtml = ''
     if ($Health) {
         $li = foreach ($h in $Health) { "<li>$(& $enc $h)</li>" }
         $HealthHtml = "<div class='health'><b>System checks (problems only)</b><ul>" +
             ($li -join '') + '</ul></div>'
     }
+    $SpecsHtml = ''
+    if ($Specs) {
+        $sr = foreach ($s in $Specs) {
+            $p = $s -split '\|', 2
+            "<tr><td><b>$(& $enc $p[0])</b></td><td>$(& $enc $p[1])</td></tr>"
+        }
+        $SpecsHtml = "<h3>System</h3><table style='width:auto;table-layout:auto'>" +
+            ($sr -join '') + '</table>'
+    }
 
-    $Keys = @($AllFailures | ForEach-Object { Get-WUFSectionKey $_.Section })
+    # De-duplicate the full list: latest row per code / section / KB / log
+    $All2 = @($AllFailures | Group-Object {
+        "$($_.HRESULTs)|$($_.Section)|$($_.KB)|$($_.LogFile)" } | ForEach-Object {
+        $d = $_.Group | Where-Object Time | Sort-Object Time | Select-Object -Last 1
+        if ($d) { $d } else { $_.Group[0] }
+    })
     $Css = ($script:WUFSections.GetEnumerator() | ForEach-Object {
         $c = $_.Value.Color; $k = $_.Key
         ".badge-$k{display:inline-block;background:$c;color:#fff;border-radius:4px;" +
-        "padding:2px 7px;font-size:11px;white-space:nowrap} .sbox-$k{background:$c} " +
-        "tr.row-$k td{border-left:4px solid $c}" }) -join "`n"
-    $Boxes = ($script:WUFSections.GetEnumerator() | ForEach-Object {
-        $k = $_.Key; $n = @($Keys | Where-Object { $_ -eq $k }).Count
-        "<div class='sbox sbox-$k'><div class='num'>$n</div>" +
-        "<div class='lbl'>$($_.Value.Label)</div></div>" }) -join "`n"
+        "padding:2px 7px;font-size:11px;white-space:nowrap} tr.row-$k td{border-left:4px solid $c}"
+    }) -join "`n"
 
     $HTML = @"
 <html>
@@ -142,17 +150,12 @@ function Build-WUFHtmlReport {
 <style>
   body { font-family: Arial, sans-serif; margin: 20px; font-size: 13px; }
   h1 { color: #2E5C6E; margin-bottom: 4px; }
-  .disclaimer { background:#fff3cd; border:1px solid #ffc107; border-radius:5px; padding:10px 14px; margin-bottom:16px; font-size:12px; color:#555; }
-  p.summary { color: #555; margin: 4px 0 16px; }
-  .summary-boxes { display:flex; gap:16px; margin-bottom:18px; flex-wrap:wrap; }
-  .sbox { border-radius:6px; padding:12px 20px; color:white; min-width:160px; }
-  .sbox-total { background:#555; }
-  .sbox .num { font-size:28px; font-weight:bold; line-height:1.1; }
-  .sbox .lbl { font-size:11px; margin-top:2px; opacity:0.9; }
+  h3 { color: #2E5C6E; margin: 18px 0 6px; }
+  .disclaimer { background:#fff3cd; border:1px solid #ffc107; border-radius:5px; padding:8px 14px; margin-bottom:12px; font-size:12px; color:#555; }
+  p.summary { color: #555; margin: 4px 0 8px; }
   table { border-collapse:collapse; width:100%; table-layout:fixed; }
-  th, td { border:1px solid #aaa; padding:8px; text-align:left; vertical-align:top; word-wrap:break-word; }
+  th, td { border:1px solid #aaa; padding:6px; text-align:left; vertical-align:top; word-wrap:break-word; }
   th { background-color:#2E5C6E; color:white; }
-  tr:nth-child(even) { background-color:#f5f5f5; }
   td.time { width:150px; white-space:nowrap; }
   td.section { width:110px; }
   td.logfile { width:140px; }
@@ -162,38 +165,35 @@ function Build-WUFHtmlReport {
   pre { max-height:300px; overflow:auto; background:#1e1e1e; color:#d4d4d4; padding:8px; white-space:pre-wrap; font-size:11px; border-radius:4px; margin:0; }
   pre.setupdiag { background:#2b1a1a; color:#f0c0c0; border-left:3px solid #c0392b; }
   pre.eventlog { background:#3d2817; color:#f0d4a8; border-left:3px solid #d68910; }
-  .rootcause { background:#2b1a1a; border:2px solid #c0392b; border-radius:6px; padding:14px 18px; margin-bottom:18px; color:#f0c0c0; }
+  .rootcause { background:#2b1a1a; border:2px solid #c0392b; border-radius:6px; padding:14px 18px; margin-bottom:12px; color:#f0c0c0; }
   .rc-title { font-size:14px; font-weight:bold; color:#e74c3c; margin-bottom:6px; }
   .rc-code { font-size:13px; margin-bottom:4px; }
-  .rc-time { font-size:11px; color:#aaa; margin-bottom:8px; }
-  .rc-action { font-size:12px; color:#f0d4a8; border-top:1px solid #555; padding-top:8px; }
-  .health { background:#fff3cd; border:2px solid #d68910; border-radius:6px; padding:8px 18px; margin-bottom:18px; }
+  .rc-action { font-size:12px; color:#f0d4a8; border-top:1px solid #555; padding-top:8px; margin-top:6px; }
+  .health { background:#fff3cd; border:2px solid #d68910; border-radius:6px; padding:8px 18px; margin-bottom:12px; }
   .health ul { margin:4px 0 0 0; }
+  details { margin-top:20px; } summary { cursor:pointer; font-weight:bold; color:#2E5C6E; }
 $Css
 </style>
 </head>
 <body>
-<h1>Windows Update Forensics Report - Last $DaysBack Days</h1>
+<h1>Windows Update Forensics - $env:COMPUTERNAME - Last $DaysBack Days</h1>
 <div class='disclaimer'><strong>Disclaimer:</strong> Script written in part by AI.
   Review all findings and actions before making changes to this system.</div>
 <p class='summary'>Report generated: $(Get-Date -Format 'MM/dd/yyyy HH:mm:ss')</p>
-$FirstHtml
-$RootHtml
+$Top
 $HealthHtml
-<div class='summary-boxes'>
-  <div class='sbox sbox-total'><div class='num'>$($AllFailures.Count)</div><div class='lbl'>Total Failures</div></div>
-$Boxes
-</div>
+<details>
+<summary>All other failures in the window ($($All2.Count), includes knock-on errors)</summary>
 <table>
 <tr><th>Last Seen</th><th>Section</th><th>Log File(s)</th><th>KB</th>
 <th>HRESULT(s)</th><th>Recommended Action</th><th>Log Context</th></tr>
 "@
-    $Rows = $AllFailures |
+    $Rows = $All2 |
         Sort-Object { if ($_.Time) { $_.Time } else { [datetime]::MinValue } } -Descending
     foreach ($s in $Rows) {
         $k = Get-WUFSectionKey $s.Section
         $t = '<em>See context</em>'
-        if ($s.Time) { $t = $s.Time.ToString('MM/dd/yyyy HH:mm:ss') }
+        if ($s.Time) { $t = $s.Time.ToString($fmt) }
         $r = Resolve-HRESULT $s.HRESULTs
         $HTML += "<tr class='row-$k'><td class='time'>$t</td>" +
             "<td class='section'><span class='badge-$k'>$($script:WUFSections[$k].Label)</span></td>" +
@@ -201,6 +201,6 @@ $Boxes
             "<td class='hresult'>$($r.Display)</td><td class='action'>$($r.Actions)</td>" +
             "<td class='context'>$(Format-WUFContext $s)</td></tr>`n"
     }
-    $HTML += "</table>$SpecsHtml</body></html>"
+    $HTML += "</table></details>$SpecsHtml</body></html>"
     $HTML | Out-File $ReportPath -Encoding UTF8
 }

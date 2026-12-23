@@ -15,6 +15,9 @@
         if ($Skip.ContainsKey($i)) { continue }
         $a = [Math]::Max(0, $i - $script:WUFContextLines)
         $b = [Math]::Min($Last, $i + $script:WUFContextLines)
+        $p = [Math]::Max(0, $a - 10)
+        $Pre = ''
+        if ($a -gt $p) { $Pre = $Lines[$p..($a - 1)] -join "`n" }
         foreach ($j in $a..$b) { $Skip[$j] = $true }
         $Ctx = $Lines[$a..$b] -join "`n"
         $Own = Extract-HRESULTs $Line
@@ -25,6 +28,7 @@
             KB       = Extract-KB $Ctx
             HRESULTs = if ($Own) { $Own } else { Extract-HRESULTs $Ctx }
             Line     = $Line.Trim()
+            Pre      = $Pre
             Context  = $Ctx
         }
     }
