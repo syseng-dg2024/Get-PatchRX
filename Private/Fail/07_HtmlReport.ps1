@@ -66,7 +66,8 @@ function Build-WUFHtmlReport {
         $to = if ($i -lt $Anc.Count - 1) { $Anc[$i + 1].Time } else { $Anc[$i].Time.AddHours(6) }
         $Cand = @($Real | Where-Object { $_.Time -ge $from -and $_.Time -lt $to } |
                  Sort-Object Time)
-        $hit = $Cand | Where-Object { $_.Line -match $script:WUFHardRx } |
+        $hit = $Cand | Where-Object { $_.Line -match $script:WUFHardRx -and
+                 $_.Line -notmatch 'AGENT_DETECTION|Software Synchronization' } |
                Select-Object -First 1
         $Label = 'First hard failure'
         if (-not $hit -and $Cand) {
@@ -204,7 +205,7 @@ $Css
 $Top
 $HealthHtml
 <details>
-<summary>All other failures in the window ($($All2.Count), includes knock-on errors)</summary>
+<summary>All other failures in the window ($($All2.Count), includes subsequent cascading errors)</summary>
 <table>
 <tr><th>Last Seen</th><th>Section</th><th>Log File(s)</th><th>KB</th>
 <th>HRESULT(s)</th><th>Recommended Action</th><th>Log Context</th></tr>
