@@ -66,8 +66,8 @@ function Build-WUFHtmlReport {
         $to = if ($i -lt $Anc.Count - 1) { $Anc[$i + 1].Time } else { $Anc[$i].Time.AddHours(6) }
         $Cand = @($Real | Where-Object { $_.Time -ge $from -and $_.Time -lt $to } |
                  Sort-Object Time)
-        $hit = $Cand | Where-Object { $_.Line -match $script:WUFHardRx -and
-                 $_.Line -notmatch 'AGENT_DETECTION|Software Synchronization' } |
+                 $hit = $Cand | Where-Object { $_.Line -match $script:WUFHardRx -and
+                 $_.Line -notmatch 'AGENT_DETECTION|Software Synchronization|failed to check for updates|^Event 25:' } |
                Select-Object -First 1
         $Label = 'First hard failure'
         if (-not $hit -and $Cand) {
