@@ -1,3 +1,3 @@
 ﻿function Test-IsAdmin {
-    ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    return [bool]((whoami /groups) -match 'S-1-16-12288')
 }

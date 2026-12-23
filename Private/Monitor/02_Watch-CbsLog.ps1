@@ -1,7 +1,7 @@
 ﻿function Watch-CbsLog {
 <#
 .SYNOPSIS
-    Follows CBS.log in real time (like Get-Content -Tail 25 -Wait). Press Q to return to the menu.
+    Follows CBS.log live. Press Q to return to the menu.
 .PARAMETER Tail
     Number of existing lines to show first. Default 25.
 #>
@@ -9,32 +9,35 @@
     param([int]$Tail = 25)
 
     $path = Join-Path $script:CbsLogDir 'CBS.log'
-    if (-not (Test-Path -LiteralPath $path)) { Write-Warning "$path not found."; return }
-
+    if (-not (Test-Path -LiteralPath $path)) {
+        Write-Warning "$path not found."
+        return
+    }
     Write-Host "Following $path. Press Q to stop."
     Write-Host ''
 
-    $stream = [IO.File]::Open($path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]'ReadWrite,Delete')
-    try {
-        $position = $stream.Length
-        Get-Content -LiteralPath $path -Tail $Tail -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_ }
-        $stream.Seek($position, [IO.SeekOrigin]::Begin) | Out-Null
-        $reader = New-Object IO.StreamReader($stream, [Text.Encoding]::UTF8, $true)
-        while ($true) {
-            if ($stream.Length -lt $stream.Position) {            # log was rotated or cleared
-                $stream.Seek(0, [IO.SeekOrigin]::Begin) | Out-Null
-                $reader.DiscardBufferedData()
-            }
-            while ($null -ne ($line = $reader.ReadLine())) { Write-Host $line }
-            try {
-                if ([Console]::KeyAvailable -and ([Console]::ReadKey($true).Key -eq 'Q')) {
+    $read = @(Get-Content -LiteralPath $path -ErrorAction SilentlyContinue).Count
+    $first = [Math]::Max(0, $read - $Tail)
+    if ($read -gt 0) {
+        @(Get-Content -LiteralPath $path -ErrorAction SilentlyContinue)[$first..($read - 1)] |
+            ForEach-Object { Write-Host $_ }
+    }
+    while ($true) {
+        $all = @(Get-Content -LiteralPath $path -ErrorAction SilentlyContinue)
+        if ($all.Count -lt $read) { $read = 0 }   # log rotated or cleared
+        if ($all.Count -gt $read) {
+            $all[$read..($all.Count - 1)] | ForEach-Object { Write-Host $_ }
+            $read = $all.Count
+        }
+        try {
+            if ($Host.UI.RawUI.KeyAvailable) {
+                $k = $Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown')
+                if ($k.Character -eq 'q' -or $k.Character -eq 'Q') {
                     Write-Host 'Stopped watching CBS.log.'
                     return
                 }
-            } catch { }
-            Start-Sleep -Milliseconds 500
-        }
-    } finally {
-        $stream.Dispose()
+            }
+        } catch { }
+        Start-Sleep -Milliseconds 1000
     }
 }

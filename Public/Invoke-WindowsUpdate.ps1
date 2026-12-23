@@ -1,16 +1,14 @@
 ﻿function Invoke-WindowsUpdate {
 <#
 .SYNOPSIS
-    Resets Windows Update components and installs updates through a background scheduled task.
-
+    Resets Windows Update components and installs updates via a scheduled task.
 .DESCRIPTION
-    Checks for conditions that block Windows Update (policies, disabled services, pending reboot,
-    low disk space), optionally relaxes them for the run, clears the update caches and CBS.log,
-    then installs updates as SYSTEM in a scheduled task and shows the live log.
-
+    Checks for conditions that block Windows Update (policies, disabled
+    services, pending reboot, low disk), optionally relaxes them for the run,
+    clears update caches and CBS.log, then installs updates as SYSTEM in a
+    scheduled task and shows the live log.
 .PARAMETER RunTask
     Internal. Used by the scheduled task. Do not specify manually.
-
 .PARAMETER ApplyFix
     Internal. Set by the prompt and passed to the scheduled task.
 #>
@@ -25,14 +23,12 @@
     $LogPath   = Join-Path $script:LogDir   'Invoke-WindowsUpdate.log'
     $StatePath = Join-Path $script:StateDir 'Invoke-WindowsUpdate.gotcha-state.json'
 
-    # -----------------------------------------------------------
     # MODE 1: check, prompt, register and launch the scheduled task
-    # -----------------------------------------------------------
     if (-not $RunTask) {
-
         Remove-Item -LiteralPath $LogPath -Force -ErrorAction SilentlyContinue
         New-Item -ItemType File -Path $LogPath -Force | Out-Null
         $script:LogFile = $LogPath
+        $interactive = ($Host.Name -ne 'ServerRemoteHost')
 
         try {
             Write-Log "Application folder: $script:AppRoot"
@@ -42,39 +38,33 @@
 
             if ($gotcha.Any) {
                 Write-Host ''
-                Write-Warning 'Issues were detected that can block or delay Windows Updates (see the GOTCHA lines above).'
+                Write-Warning 'Issues were detected that can block or delay updates (see GOTCHA lines).'
                 if ($gotcha.Policies.Count -or $gotcha.Services.Count) {
-                    Write-Host 'The script can temporarily change the following and restore them when it finishes:'
-                    $gotcha.Policies | ForEach-Object { Write-Host "  Policy : $($_.Value) = $($_.OriginalValue), will be set to 0" }
-                    $gotcha.Services | ForEach-Object { Write-Host "  Service: $($_.Name) Disabled, will be set to Manual" }
-                    Write-Host "The affected registry keys are exported to $script:BackupDir before any change."
+                    Write-Host 'The script can temporarily change these and restore them afterward:'
+                    $gotcha.Policies | ForEach-Object {
+                        Write-Host "  Policy : $($_.Value) = $($_.OriginalValue), will be set to 0" }
+                    $gotcha.Services | ForEach-Object {
+                        Write-Host "  Service: $($_.Name) Disabled, will be set to Manual" }
+                    Write-Host "Affected registry keys are exported to $script:BackupDir first."
                     if ($gotcha.RebootPending -or $gotcha.FreeGB -lt $script:MinFreeGB) {
                         Write-Host 'Pending reboot and low disk space cannot be fixed by the script.'
                     }
-                    if ([Environment]::UserInteractive) {
-                        $answer = Read-Host 'Temporarily change these settings for the update run? (Y/N)'
+                    if ($interactive) {
+                        $answer = Read-Host 'Temporarily change these settings for the run? (Y/N)'
                         if ($answer -match '^(y|yes)$') {
                             $apply = $true
-                            Write-Log 'User approved temporary changes. They will be reverted after the run.'
+                            Write-Log 'User approved temporary changes. They will be reverted.'
                         } else {
                             Write-Log 'User declined changes. Continuing without modifying settings.'
                         }
                     } else {
-                        Write-Log 'Non-interactive session. No prompt possible, continuing without modifying settings.'
+                        Write-Log 'Non-interactive session. Continuing without modifying settings.'
                     }
-                } elseif ([Environment]::UserInteractive) {
+                } elseif ($interactive) {
                     Read-Host 'Press Enter to continue anyway' | Out-Null
                 }
             } else {
                 Write-Log 'No gotchas detected.'
-            }
-                        if ($gotcha.Any -and [Environment]::UserInteractive) {
-                $proceed = Read-Host "Issues were detected. Proceed with Windows Update? (Y/N)"
-                if ($proceed -notmatch '^(y|yes)$') {
-                    Write-Log "User chose not to proceed. Exiting without changes."
-                    return
-                }
-                Write-Log "User chose to proceed."
             }
 
             if (Get-ScheduledTask -TaskName $script:TaskName -ErrorAction SilentlyContinue) {
@@ -87,14 +77,16 @@
             if ($apply) { $command += ' -ApplyFix' }
             $TaskArgs = "-NonInteractive -NoProfile -ExecutionPolicy Bypass -Command `"$command`""
 
-            Register-ScheduledTask -TaskName $script:TaskName `
-                -Action    (New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $TaskArgs) `
-                -Trigger   (New-ScheduledTaskTrigger -Once -At (Get-Date).AddSeconds(10)) `
-                -Settings  (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 4)) `
-                -Principal (New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest) `
-                -Force | Out-Null
+            $action   = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $TaskArgs
+            $trigger  = New-ScheduledTaskTrigger -Once -At (Get-Date).AddSeconds(10)
+            $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries `
+                -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 4)
+            $princ    = New-ScheduledTaskPrincipal -UserId 'SYSTEM' `
+                -LogonType ServiceAccount -RunLevel Highest
+            Register-ScheduledTask -TaskName $script:TaskName -Action $action `
+                -Trigger $trigger -Settings $settings -Principal $princ -Force | Out-Null
 
-            Write-Log "Scheduled task '$($script:TaskName)' registered. Updates will run in the background."
+            Write-Log "Scheduled task '$($script:TaskName)' registered. Updates run in the background."
         } finally {
             $script:LogFile = $null
         }
@@ -103,9 +95,7 @@
         return
     }
 
-    # -----------------------------------------------------------
     # MODE 2: running inside the scheduled task (Start-Transcript writes the log)
-    # -----------------------------------------------------------
     Start-Transcript -Path $LogPath -Append | Out-Null
     $script:TranscriptActive = $true
 
@@ -125,10 +115,7 @@
             $fixState = Set-UpdateGotchaFix -Gotcha $gotcha
             $fixState | ConvertTo-Json -Depth 5 | Set-Content -Path $StatePath -Encoding UTF8
         }
-        if ($gotcha.RebootPending) {
-            Write-Log 'Reboot already pending. Skipping the component reset to avoid disturbing staged updates. Reboot and run again.'
-            return
-        }
+
         Clear-UpdateComponents
         Install-OSUpdate
     }

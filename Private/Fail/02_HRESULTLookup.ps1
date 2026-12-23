@@ -4,6 +4,17 @@
 # ==============================================================================
 
 $script:HRESULTLookup = @{
+    "0x00000000" = @{ Name = "Installed";                                   Action = "No action needed." }
+    "0x00000bc2" = @{ Name = "Installed, reboot needed";                    Action = "Reboot to finish the install." }
+    "0x00240006" = @{ Name = "Already installed";                           Action = "No action needed." }
+    "0x80240017" = @{ Name = "WU_E_NOT_APPLICABLE";                         Action = "Update does not apply to this server (wrong OS/build, or a prerequisite or newer update is already installed). Verify the KB matches this OS and check for a superseding KB." }
+    "0x800f0903" = @{ Name = "CBS_E_NOT_APPLICABLE";                        Action = "Package is not applicable. Confirm the KB is for this OS and build, or that the servicing stack update prerequisite is installed." }
+    "0x800f0823" = @{ Name = "CBS_E_NEW_SERVICING_STACK_REQUIRED";          Action = "A newer servicing stack update (SSU) is required first. Install the latest SSU, reboot, then retry." }
+    "0x80070643" = @{ Name = "ERROR_INSTALL_FAILURE";                       Action = "Fatal install error. Check CBS.log and the Application log for the failing installer. For .NET updates, run DISM /RestoreHealth and retry." }
+    "0x80070652" = @{ Name = "ERROR_INSTALL_ALREADY_RUNNING";               Action = "Another install is running. Wait for it, or reboot, then retry." }
+    "0x80070422" = @{ Name = "ERROR_SERVICE_DISABLED";                      Action = "A required service is disabled. Set wuauserv, bits, cryptsvc and TrustedInstaller to Manual, then retry." }
+    "0x80240020" = @{ Name = "WU_E_NO_INTERACTIVE_USER";                    Action = "No interactive user is signed in. Run from an elevated session or sign in, then retry." }
+    "0x80070bc2" = @{ Name = "ERROR_SUCCESS_REBOOT_REQUIRED";               Action = "Installed. A reboot is required to finish." }
     "0x80073701" = @{ Name = "ERROR_SXS_ASSEMBLY_MISSING";                  Action = "Apply Everyone Read/Write permissions to HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages and restart. Alternatively run: DISM /Online /Cleanup-Image /RestoreHealth, then SFC /scannow. If DISM fails, mount the OS ISO and use /Source. May require in-place repair install." }
     "0x800f080c" = @{ Name = "Do not recognize feature or package";         Action = "Remove unused optional features, check for .NET framework errors." }
     "0x80070032" = @{ Name = "ERROR_NOT_SUPPORTED";                         Action = "Clean boot, investigate for .dll near the error in the CBS.log." }

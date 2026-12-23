@@ -2,10 +2,12 @@
     param([string]$Kb, [string]$Path)
     Write-Log "Installing $Kb (can take 10-30 min; wusa gives no percent)..."
     $process = Start-Process wusa.exe -ArgumentList "`"$Path`" /quiet /norestart" -PassThru
-    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $start = Get-Date
     $ProgressPreference = 'Continue'
     while (-not $process.HasExited) {
-        Write-Progress -Id 2 -ParentId 1 -Activity "Installing $Kb" -Status ("{0:hh\:mm\:ss} elapsed" -f $timer.Elapsed) -PercentComplete -1
+        $span = (Get-Date) - $start
+        Write-Progress -Id 2 -ParentId 1 -Activity "Installing $Kb" `
+            -Status ("{0:hh\:mm\:ss} elapsed" -f $span) -PercentComplete -1
         Start-Sleep 2
     }
     Write-Progress -Id 2 -Activity "Installing $Kb" -Completed
