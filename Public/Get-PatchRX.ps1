@@ -144,6 +144,7 @@ function Get-PatchRX {
         Write-Host '  4. Recently Installed Updates'
         Write-Host '  5. Monitor CBS Log (live)'
         Write-Host '  6. Check KB Supersedence'
+        Write-Host '  7. Reset Windows Update and Cache'
         Write-Host '  Q. Quit'
         Write-Host ''
 
@@ -163,6 +164,7 @@ function Get-PatchRX {
                 '4' { Get-RecentUpdate }
                 '5' { Watch-CbsLog }
                 '6' { Get-KbSupersedence }
+                '7' { Clear-UpdateComponents }
                 'Q' { $quit = $true }
                 default { Write-Warning 'Invalid selection.' }
             }
