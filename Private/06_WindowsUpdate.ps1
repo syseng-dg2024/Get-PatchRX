@@ -28,6 +28,12 @@ function Backup-UpdateGotcha {
 
 # ---- 02_Clear-UpdateComponents.ps1 ----
 function Clear-UpdateComponents {
+    Write-Host 'This stops Windows Update services, deletes folders SoftwareDistribution, Download, DataStore, catroot2, CBS*.logs and BITS queue files, then restarts Windows Update services.' -ForegroundColor Yellow
+    if (-not (Read-YesNo 'Reset Windows Update and clear the cache now?' $false)) {
+        Write-Log 'Reset cancelled by user.'
+        return
+    }
+
     Write-Log 'Resetting Windows Update components'
 
     # 1. Stop services (retry and verify)
@@ -310,7 +316,6 @@ function Invoke-WindowsUpdate {
             $fixState | ConvertTo-Json -Depth 5 | Set-Content -Path $StatePath -Encoding UTF8
         }
 
-        Clear-UpdateComponents
         Install-OSUpdate
     }
     finally {
