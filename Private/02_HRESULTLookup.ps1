@@ -1,8 +1,4 @@
-﻿# ==============================================================================
-# Private\002-HRESULTLookup.ps1
-# HRESULT code definitions and remediation actions
-# ==============================================================================
-
+﻿# ---- 02_HRESULTLookup.ps1 ----
 $script:HRESULTLookup = @{
     "0x00000000" = @{ Name = "Installed";                                   Action = "No action needed." }
     "0x00000bc2" = @{ Name = "Installed, reboot needed";                    Action = "Reboot to finish the install." }
