@@ -48,6 +48,64 @@ function Format-WUFContext {
     "<pre class='$Cls'>$H</pre>"
 }
 
+function New-WUFAttemptHtml {
+    param($Trig, [datetime]$To, [array]$AllFailures, [int]$Index)
+    $enc = $script:Esc
+    $fmt = 'MM/dd/yyyy HH:mm:ss'
+    $ErrRx  = '^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\s+(Fatal )?Error\s'
+    $ScanRx = 'AGENT_DETECTION|Software Synchronization|failed to check for updates|^Event 25:'
+    $from = $Trig.Time.AddMinutes(-1)
+    $Win = @($AllFailures | Where-Object { $_.Time -and $_.Time -ge $from -and $_.Time -lt $To } |
+        Sort-Object Time)
+    $First = $Win | Where-Object { $_.Section -ne 'Event Log' -and
+        $_.LogFile -notmatch '^dism' -and $_.Line -match $ErrRx } | Select-Object -First 1
+    $Label = 'First Error-severity line (CBS)'
+    if (-not $First) {
+        $First = $Win | Where-Object { $_.HRESULTs -and $_.HRESULTs -ne 'n/a' -and
+            $_.Line -match $script:WUFHardRx -and $_.Line -notmatch $ScanRx } |
+            Select-Object -First 1
+        $Label = 'First hard failure (no CBS Error line)'
+    }
+    $head = "<h2>Attempt $Index - $($Trig.Time.ToString($fmt))</h2>" +
+        "<p class='summary'>$($Trig.Kind): $(& $enc $Trig.Title)</p>"
+    if (-not $First) {
+        return "<div class='attempt'>$head<div class='health'>No failure found in this attempt's window.</div></div>"
+    }
+    $r = Resolve-HRESULT $First.HRESULTs
+    $secs = [int]($First.Time - $Trig.Time).TotalSeconds
+    $box = "<div class='rootcause'><div class='rc-title'>$Label</div>" +
+        "<div class='rc-code'><b>Time:</b> $($First.Time.ToString($fmt)) in $(& $enc $First.LogFile) (+$secs s)</div>" +
+        "<div class='rc-code'><b>Line:</b> $(& $enc $First.Line)</div>" +
+        "<div class='rc-code'><b>Code:</b> $($r.Display)</div>" +
+        "<div class='rc-action'>$($r.Actions)</div></div>"
+    $lead = $First.Pre
+    if ($lead) { $lead += "`n" }
+    $LeadObj = [PSCustomObject]@{ Section = $First.Section; Context = "$lead$($First.Context)" }
+    $w0 = $First.Time.AddSeconds(-60); $w1 = $First.Time.AddSeconds(120)
+    $Near = @($Win | Where-Object { $_.Time -ge $w0 -and $_.Time -le $w1 })
+    $Corr = @($Near | Group-Object { "$($_.LogFile)|$($_.HRESULTs)" } | ForEach-Object {
+        $g = @($_.Group)
+        [PSCustomObject]@{ Time = $g[0].Time; Log = $g[0].LogFile; Code = $g[0].HRESULTs
+            Count = $g.Count; Line = $g[0].Line }
+    } | Sort-Object Time | Select-Object -First 25)
+    $cr = foreach ($c in $Corr) {
+        $ln = [string]$c.Line
+        if ($ln.Length -gt 160) { $ln = $ln.Substring(0, 160) + '...' }
+        $mark = ''
+        if ($c.Code -eq $First.HRESULTs) { $mark = ' style="background:#ffe9e6"' }
+        "<tr$mark><td>$($c.Time.ToString('HH:mm:ss'))</td><td>$(& $enc $c.Log)</td>" +
+            "<td>$((Resolve-HRESULT $c.Code).Display)</td><td>$($c.Count)</td><td>$(& $enc $ln)</td></tr>"
+    }
+    $tbl = "<table><tr><th style='width:70px'>Time</th><th style='width:200px'>Source</th>" +
+        "<th style='width:260px'>Code</th><th style='width:50px'>Hits</th><th>First line</th></tr>" +
+        ($cr -join '') + '</table>'
+    $open = ''
+    if ($Index -eq 1) { $open = ' open' }
+    "<div class='attempt'>$head$box<details$open><summary>Lead-up and correlation</summary>" +
+        "<h3>Lines around the failure in $(& $enc $First.LogFile)</h3>$(Format-WUFContext $LeadObj)" +
+        "<h3>Correlation: 1 min before to 2 min after</h3>$tbl</details></div>"
+}
+
 function Build-WUFHtmlReport {
     param(
         [array]$AllFailures, [string]$ReportPath, [int]$DaysBack, [string]$Today,
@@ -56,94 +114,34 @@ function Build-WUFHtmlReport {
     $enc = $script:Esc
     $fmt = 'MM/dd/yyyy HH:mm:ss'
 
-    # Pick the first Error-severity line after the install trigger
-    $Real = @($AllFailures | Where-Object {
-        $_.Time -and $_.HRESULTs -and $_.Line -match $script:WUFRealRx })
-    $Anc   = @($Anchors | Sort-Object Time)
-    $ErrRx  = '^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\s+(Fatal )?Error\s'
-    $ScanRx = 'AGENT_DETECTION|Software Synchronization|failed to check for updates|^Event 25:'
-    $First = $null; $Trig = $null; $Cand = @(); $Label = ''
-    foreach ($tier in 1, 2, 3) {
-        for ($i = $Anc.Count - 1; $i -ge 0 -and -not $First; $i--) {
-            $from = $Anc[$i].Time.AddMinutes(-1)
-            $to = if ($i -lt $Anc.Count - 1) { $Anc[$i + 1].Time } else { $Anc[$i].Time.AddHours(6) }
-            $c = @($Real | Where-Object { $_.Time -ge $from -and $_.Time -lt $to } |
-                   Sort-Object Time)
-            $hit = $null
-            if ($tier -eq 1) {
-                $hit = $c | Where-Object { $_.Section -ne 'Event Log' -and $_.Line -match $ErrRx } |
-                       Select-Object -First 1
-                $Label = 'First Error-severity line'
-            } elseif ($tier -eq 2) {
-                $hit = $c | Where-Object { $_.Line -match $script:WUFHardRx -and
-                       $_.Line -notmatch $ScanRx } | Select-Object -First 1
-                $Label = 'First hard failure'
-            } elseif ($c) {
-                $hit = $c[0]; $Label = 'First failure (warning level only)'
-            }
-            if ($hit) { $First = $hit; $Trig = $Anc[$i]; $Cand = $c }
-        }
-        if ($First) { break }
+    # Merge triggers that fire within 10 minutes of each other (one per package)
+    $Anc = @()
+    foreach ($a in @($Anchors | Sort-Object Time)) {
+        if ($Anc.Count -and ($a.Time - $Anc[$Anc.Count - 1].Time).TotalMinutes -lt 10) { continue }
+        $Anc += $a
+    }
+    $Top = ''
+    if (-not $Anc) {
+        $Top = "<div class='health'>No install attempts found in this window.</div>"
+    }
+    for ($i = 0; $i -lt $Anc.Count; $i++) {
+        $to = $Anc[$i].Time.AddHours(6)
+        if ($i -lt $Anc.Count - 1 -and $Anc[$i + 1].Time -lt $to) { $to = $Anc[$i + 1].Time }
+        $Top += New-WUFAttemptHtml -Trig $Anc[$i] -To $to -AllFailures $AllFailures -Index ($i + 1)
     }
 
-    $Top = ''
-    if ($First) {
-        $r = Resolve-HRESULT $First.HRESULTs
-        $secs = [int]($First.Time - $Trig.Time).TotalSeconds
-        $Warn = @($Cand | Where-Object {
-            $_.Time -lt $First.Time -and $_.Line -notmatch $script:WUFHardRx })
-        $WarnHtml = ''
-        if ($Warn) {
-            $w = [string]$Warn[0].Line
-            if ($w.Length -gt 150) { $w = $w.Substring(0, 150) + '...' }
-            $WarnHtml = "<div class='rc-code'><b>Earlier warnings:</b> $($Warn.Count) " +
-                "info-level line(s) before this, first at $($Warn[0].Time.ToString('HH:mm:ss')) " +
-                "- $(& $enc $w)</div>"
+    # Scan failures: one summary instead of one block per scan
+    $ScanF = @($AllFailures | Where-Object { $_.Time -and
+        $_.Line -match 'AGENT_DETECTION|failed to check for updates|^Event 25:' })
+    if ($ScanF) {
+        $sr = foreach ($g in ($ScanF | Group-Object HRESULTs)) {
+            $t = @($g.Group | Sort-Object Time)
+            "<tr><td>$((Resolve-HRESULT $g.Name).Display)</td><td>$($g.Count)</td>" +
+                "<td>$($t[0].Time.ToString($fmt))</td><td>$($t[$t.Count - 1].Time.ToString($fmt))</td></tr>"
         }
-        $Top = "<div class='rootcause'><div class='rc-title'>$Label after install trigger</div>" +
-            "<div class='rc-code'><b>Trigger:</b> $($Trig.Kind) at " +
-            "$($Trig.Time.ToString($fmt)) - $(& $enc $Trig.Title)</div>" +
-            "<div class='rc-code'><b>Failure:</b> $($First.Time.ToString($fmt)) " +
-            "in $(& $enc $First.LogFile) (+$secs s)</div>" +
-            "<div class='rc-code'><b>Error:</b> $(& $enc $First.Line)</div>" +
-            "<div class='rc-code'><b>Code:</b> $($r.Display)</div>$WarnHtml" +
-            "<div class='rc-action'>$($r.Actions)</div></div>"
-        $lead = $First.Pre
-        if ($lead) { $lead += "`n" }
-        $LeadObj = [PSCustomObject]@{ Section = $First.Section; Context = "$lead$($First.Context)" }
-        $Top += "<h3>Lead-up in $(& $enc $First.LogFile)</h3>$(Format-WUFContext $LeadObj)"
-
-        # Correlate every dataset around the failure
-        $w0 = $First.Time.AddSeconds(-60); $w1 = $First.Time.AddSeconds(120)
-        $Near = @($AllFailures | Where-Object { $_.Time -and $_.Time -ge $w0 -and $_.Time -le $w1 } |
-            Sort-Object Time)
-        $Corr = @($Near | Group-Object { "$($_.LogFile)|$($_.HRESULTs)" } | ForEach-Object {
-            $g = @($_.Group)
-            [PSCustomObject]@{ Time = $g[0].Time; Log = $g[0].LogFile; Code = $g[0].HRESULTs
-                Count = $g.Count; Line = $g[0].Line }
-        } | Sort-Object Time | Select-Object -First 30)
-        $cr = foreach ($c in $Corr) {
-            $ln = [string]$c.Line
-            if ($ln.Length -gt 160) { $ln = $ln.Substring(0, 160) + '...' }
-            $nm = (Resolve-HRESULT $c.Code).Display
-            $mark = ''
-            if ($c.Code -eq $First.HRESULTs) { $mark = ' style="background:#ffe9e6"' }
-            "<tr$mark><td>$($c.Time.ToString('HH:mm:ss'))</td><td>$(& $enc $c.Log)</td>" +
-                "<td>$nm</td><td>$($c.Count)</td><td>$(& $enc $ln)</td></tr>"
-        }
-        $Same = @($Near | Where-Object { $_.HRESULTs -eq $First.HRESULTs } |
-            ForEach-Object { $_.LogFile } | Select-Object -Unique)
-        $Top += "<h3>Correlation: 1 min before to 2 min after the failure</h3>" +
-            "<p class='summary'>The first code also appears in $($Same.Count) source(s): " +
-            "$(& $enc ($Same -join ', '))</p>" +
-            "<table><tr><th style='width:70px'>Time</th><th style='width:200px'>Source</th>" +
-            "<th style='width:260px'>Code</th><th style='width:50px'>Hits</th><th>First line</th></tr>" +
-            ($cr -join '') + '</table>'
-    } elseif (-not $Anc) {
-        $Top = "<div class='health'>No install trigger found in this window," +
-            ' so no first failure was picked.</div>'
-    } else {
-        $Top = "<div class='health'>Install trigger(s) found but no failure followed them.</div>"
+        $Top += "<details><summary>Scan (check for updates) failures: $($ScanF.Count)</summary>" +
+            "<table><tr><th>Code</th><th>Count</th><th>First</th><th>Last</th></tr>" +
+            ($sr -join '') + '</table></details>'
     }
 
     $HealthHtml = ''
@@ -182,6 +180,7 @@ function Build-WUFHtmlReport {
 <style>
   body { font-family: Arial, sans-serif; margin: 20px; font-size: 13px; }
   h1 { color: #2E5C6E; margin-bottom: 4px; }
+  h2 { color: #2E5C6E; margin: 10px 0 2px; }
   h3 { color: #2E5C6E; margin: 18px 0 6px; }
   .disclaimer { background:#fff3cd; border:1px solid #ffc107; border-radius:5px; padding:8px 14px; margin-bottom:12px; font-size:12px; color:#555; }
   p.summary { color: #555; margin: 4px 0 8px; }
@@ -203,6 +202,7 @@ function Build-WUFHtmlReport {
   .rc-action { font-size:12px; color:#f0d4a8; border-top:1px solid #555; padding-top:8px; margin-top:6px; }
   .health { background:#fff3cd; border:2px solid #d68910; border-radius:6px; padding:8px 18px; margin-bottom:12px; }
   .health ul { margin:4px 0 0 0; }
+  .attempt { border-top:3px solid #2E5C6E; margin-top:24px; padding-top:6px; }
   details { margin-top:20px; } summary { cursor:pointer; font-weight:bold; color:#2E5C6E; }
 $Css
 </style>
