@@ -32,7 +32,7 @@ $script:CleanTargets = @(
     @{ Dir = $script:SoftwareDistPath;                        Filters = @('DataStore') },
     @{ Dir = $script:Sys32Dir;                                Filters = @('catroot2', 'catroot2.*') },
     @{ Dir = $script:WinDir;                                  Filters = @('SoftwareDistribution.*', 'WindowsUpdate.log') },
-    @{ Dir = $script:CbsLogDir;                               Filters = @('CBS.log') },
+    @{ Dir = $script:CbsLogDir;                               Filters = @('CBS.log', 'CbsPersist_*.log', 'CbsPersist_*.cab') },
     @{ Dir = $script:BitsQueueDir;                            Filters = @('qmgr*.dat') })
 
 # Services: stopped in this order, started in reverse order, checked for Disabled
