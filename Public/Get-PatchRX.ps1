@@ -92,6 +92,26 @@ $script:Esc = {
     ([string]$s).Replace('&','&amp;').Replace('<','&lt;').Replace('>','&gt;')
 }
 
+# ---- Manual patch / MSRC ----
+$script:MsrcApiBase          = 'https://api.msrc.microsoft.com/cvrf/v3.0'
+$script:MsrcHeaders          = @{ Accept = 'application/json' }
+$script:MsrcMonths           = 4          # monthly documents searched for supersedence
+$script:MsrcLookupTimeoutSec = 60
+$script:MsrcDocTimeoutSec    = 180
+$script:MsrcMonthNames       = @('Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec')
+$script:MsrcDocCache         = @{}
+$script:MsrcFailedMonths     = 0
+$script:CatalogBase          = 'https://www.catalog.update.microsoft.com'
+$script:NtVersionKey         = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+$script:WusaExitText = @{
+    '0x00000000' = 'installed'
+    '0x00000BC2' = 'installed, reboot needed'
+    '0x00240006' = 'already installed'
+    '0x80240017' = 'not applicable to this server'
+    '0x800F0983' = 'servicing/component store failure'
+    '0x800F0922' = 'servicing failure, check free space and CBS.log'
+}
+
 # ---- Create application folders ----
 foreach ($dir in $script:AppFolders) {
     if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
